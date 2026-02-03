@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIFT This - Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+    <div x-data x-show="!$store.admin.user" class="flex items-center justify-center min-h-screen">
+        <div class="bg-white p-8 rounded-xl shadow-lg text-center max-w-md">
+            <h1 class="text-2xl font-bold mb-4">🔐 Admin Login</h1>
+            <p class="text-gray-600 mb-6">Sign in with your authorized Google account</p>
+            <button @click="$store.admin.signIn()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-semibold">
+                Sign in with Google
+            </button>
+        </div>
+    </div>
+
+    <div x-data x-show="$store.admin.user">
+        <nav class="bg-indigo-700 text-white shadow-lg">
+            <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <span class="text-2xl">🧠</span>
+                    <span class="font-bold text-xl">SIFT This Admin</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <a href="/index.html" class="text-sm hover:underline">🏠 Home</a>
+                    <span class="text-sm" x-text="$store.admin.user?.email"></span>
+                    <button @click="$store.admin.signOut()" class="text-sm bg-white/20 hover:bg-white/30 px-3 py-1 rounded">
+                        Sign Out
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <main class="container mx-auto px-4 py-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Column 1: Pending Links -->
+                <div class="bg-white rounded-xl shadow p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold">📋 Pending Links</h2>
+                        <button @click="$store.admin.loadPendingItems()" class="text-sm text-indigo-600 hover:underline">
+                            Refresh
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <template x-for="item in $store.admin.pendingItems" :key="item.id">
+                            <div class="border rounded-lg p-4 bg-slate-50">
+                                <a :href="item.url" target="_blank" class="text-sm text-indigo-600 hover:underline block mb-2">
+                                    <span x-text="item.url.substring(0, 50)"></span>...
+                                </a>
+                                <p class="text-xs text-gray-500 mb-2">
+                                    Source: <span x-text="item.source_type"></span>
+                                </p>
+                                <p class="text-xs text-gray-500 mb-3">
+                                    By: <span x-text="item.submitted_by_name || 'Anonymous'"></span>
+                                </p>
+                                <button @click="$store.admin.analyzeAndApprove(item.id, item.url)" 
+                                        class="w-full bg-green-600 hover:bg-green-700 text-white text-sm px-3 py-2 rounded font-semibold">
+                                    🤖 Analyze & Approve
+                                </button>
+                            </div>
+                        </template>
+                        
+                        <div x-show="$store.admin.pendingItems.length === 0" class="text-center text-gray-500 py-8">
+                            No pending submissions
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Column 2: Teacher Applications -->
+                <div class="bg-white rounded-xl shadow p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold">👩‍🏫 Teacher Apps</h2>
+                        <button @click="$store.admin.loadTeacherApps()" class="text-sm text-indigo-600 hover:underline">
+                            Refresh
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <template x-for="app in $store.admin.teacherApps" :key="app.id">
+                            <div class="border rounded-lg p-4 bg-slate-50">
+                                <p class="font-semibold" x-text="app.name"></p>
+                                <p class="text-sm text-gray-600" x-text="app.email"></p>
+                                <p class="text-sm text-gray-600" x-text="app.school"></p>
+                                <div class="mt-3">
+                                    <input type="text" :id="'code-' + app.id" placeholder="Enter class code (e.g. fryer2026)" 
+                                           class="w-full px-3 py-2 border rounded text-sm mb-2">
+                                    <button @click="$store.admin.approveTeacher(app.id, app.name, app.email, app.school)" 
+                                            class="w-full bg-green-600 hover:bg-green-700 text-white text-sm px-3 py-2 rounded font-semibold">
+                                        ✅ Approve & Create Teacher
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                        
+                        <div x-show="$store.admin.teacherApps.length === 0" class="text-center text-gray-500 py-8">
+                            No pending applications
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Column 3: Approved Teachers -->
+                <div class="bg-white rounded-xl shadow p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold">✅ Approved Teachers</h2>
+                        <button @click="$store.admin.loadTeachers()" class="text-sm text-indigo-600 hover:underline">
+                            Refresh
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <template x-for="teacher in $store.admin.teachers" :key="teacher.id">
+                            <div class="border rounded-lg p-4 bg-slate-50">
+                                <p class="font-semibold" x-text="teacher.name"></p>
+                                <p class="text-sm text-gray-600" x-text="teacher.school"></p>
+                                <p class="text-sm text-gray-600" x-text="teacher.email"></p>
+                                <p class="text-sm font-mono bg-yellow-100 px-2 py-1 rounded mt-2">
+                                    Code: <span x-text="teacher.code"></span>
+                                </p>
+                                <div class="mt-3 space-y-2">
+                                    <button @click="$store.admin.resetPassword(teacher.id, teacher.name)" 
+                                            class="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-2 rounded font-semibold">
+                                        🔑 Reset Password
+                                    </button>
+                                    <button @click="$store.admin.deleteTeacher(teacher.id, teacher.name)" 
+                                            class="w-full bg-red-600 hover:bg-red-700 text-white text-sm px-3 py-2 rounded font-semibold">
+                                        🗑️ Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                        
+                        <div x-show="$store.admin.teachers.length === 0" class="text-center text-gray-500 py-8">
+                            No approved teachers yet
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Firebase and Admin Logic - MUST load BEFORE Alpine -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } 
+            from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where } 
+            from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "YOUR_FIREBASE_API_KEY",
+            authDomain: "YOUR_PROJECT.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT.firebasestorage.app",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID",
+            measurementId: "YOUR_MEASUREMENT_ID" // Optional
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+        
+        const ADMIN_EMAIL = "YOUR_ADMIN_EMAIL@gmail.com"; // CHANGE THIS!
+        
+        console.log("✅ Firebase initialized for admin");
+
+        document.addEventListener('alpine:init', () => {
+            console.log("✅ Alpine initializing for admin...");
+            
+            Alpine.store('admin', {
+                user: null,
+                pendingItems: [],
+                teacherApps: [],
+                teachers: [],
+
+                async init() {
+                    console.log("✅ Admin store initialized");
+                    
+                    // Listen for auth state changes
+                    onAuthStateChanged(auth, (user) => {
+                        if (user && user.email === ADMIN_EMAIL) {
+                            this.user = user;
+                            console.log("✅ Admin authenticated:", user.email);
+                            this.loadAllData();
+                        } else if (user) {
+                            console.log("❌ Unauthorized email:", user.email);
+                            alert("Unauthorized access. Only wesfryer@gmail.com can access this admin panel.");
+                            signOut(auth);
+                        } else {
+                            this.user = null;
+                            console.log("No user signed in");
+                        }
+                    });
+                },
+
+                async signIn() {
+                    try {
+                        const result = await signInWithPopup(auth, provider);
+                        console.log("Sign in successful:", result.user.email);
+                    } catch (error) {
+                        console.error("Sign in error:", error);
+                        alert("Sign in failed: " + error.message);
+                    }
+                },
+
+                async signOut() {
+                    try {
+                        await signOut(auth);
+                        console.log("Signed out");
+                    } catch (error) {
+                        console.error("Sign out error:", error);
+                    }
+                },
+
+                async loadAllData() {
+                    await Promise.all([
+                        this.loadPendingItems(),
+                        this.loadTeacherApps(),
+                        this.loadTeachers()
+                    ]);
+                },
+
+                async loadPendingItems() {
+                    try {
+                        console.log("📋 Loading pending items...");
+                        console.log("Current user:", this.user?.email);
+                        
+                        // Simple query - NO orderBy, no index needed!
+                        const q = query(
+                            collection(db, "media_items"),
+                            where("status", "==", "pending")
+                        );
+                        
+                        const snap = await getDocs(q);
+                        this.pendingItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                        console.log(`✅ Loaded ${this.pendingItems.length} pending items`);
+                        
+                        if (this.pendingItems.length > 0) {
+                            console.log("Sample pending item:", this.pendingItems[0]);
+                        }
+                    } catch (error) {
+                        console.error("❌ Error loading pending items:", error);
+                        console.error("Error code:", error.code);
+                        console.error("Error message:", error.message);
+                        
+                        if (error.code === 'permission-denied') {
+                            alert("⚠️ PERMISSIONS ERROR\n\nCannot read pending items. Please verify:\n1. You published the updated Firestore rules\n2. Rules contain the admin email check\n3. You're signed in as wesfryer@gmail.com");
+                        }
+                    }
+                },
+
+                async loadTeacherApps() {
+                    try {
+                        console.log("Loading teacher applications...");
+                        const q = query(
+                            collection(db, "teacher_applications"),
+                            where("status", "==", "new")
+                        );
+                        const snap = await getDocs(q);
+                        this.teacherApps = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                        console.log(`✅ Loaded ${this.teacherApps.length} teacher applications`);
+                    } catch (error) {
+                        console.error("Error loading teacher apps:", error);
+                    }
+                },
+
+                async loadTeachers() {
+                    try {
+                        console.log("Loading approved teachers...");
+                        const q = query(collection(db, "teachers"));
+                        const snap = await getDocs(q);
+                        this.teachers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                        console.log(`✅ Loaded ${this.teachers.length} teachers`);
+                    } catch (error) {
+                        console.error("Error loading teachers:", error);
+                    }
+                },
+
+                async approveTeacher(appId, name, email, school) {
+                    const codeInput = document.getElementById('code-' + appId);
+                    const code = codeInput.value.trim();
+                    
+                    if (!code) {
+                        alert("Please enter a class code!");
+                        return;
+                    }
+
+                    try {
+                        // Create teacher document
+                        await addDoc(collection(db, "teachers"), {
+                            name: name,
+                            email: email,
+                            school: school,
+                            code: code,
+                            created_at: new Date()
+                        });
+
+                        // Update application status
+                        await updateDoc(doc(db, "teacher_applications", appId), {
+                            status: "approved"
+                        });
+
+                        alert(`✅ Teacher approved! Class code: ${code}`);
+                        await this.loadTeacherApps();
+                        await this.loadTeachers();
+                    } catch (error) {
+                        console.error("Error approving teacher:", error);
+                        alert("Error: " + error.message);
+                    }
+                },
+
+                async deleteTeacher(teacherId, teacherName) {
+                    if (!confirm(`Are you sure you want to delete teacher "${teacherName}"?`)) {
+                        return;
+                    }
+
+                    try {
+                        await deleteDoc(doc(db, "teachers", teacherId));
+                        alert("Teacher deleted successfully");
+                        await this.loadTeachers();
+                    } catch (error) {
+                        console.error("Error deleting teacher:", error);
+                        alert("Error: " + error.message);
+                    }
+                },
+
+                async resetPassword(teacherId, teacherName) {
+                    const newPassword = prompt(`Enter new class password for ${teacherName}:`);
+                    
+                    if (!newPassword) {
+                        return; // User cancelled
+                    }
+                    
+                    if (newPassword.trim().length < 4) {
+                        alert("Password must be at least 4 characters");
+                        return;
+                    }
+
+                    try {
+                        await updateDoc(doc(db, "teachers", teacherId), {
+                            code: newPassword.trim()
+                        });
+                        alert(`✅ Password reset successfully!\nNew code: ${newPassword.trim()}`);
+                        await this.loadTeachers();
+                    } catch (error) {
+                        console.error("Error resetting password:", error);
+                        alert("Error: " + error.message);
+                    }
+                },
+
+                async analyzeAndApprove(itemId, url) {
+                    if (!confirm("This will analyze the link with AI and approve it. Continue?")) {
+                        return;
+                    }
+
+                    try {
+                        // Show loading state
+                        alert("🤖 AI analysis started... This may take 10-30 seconds.");
+                        
+                        // Call Firebase Cloud Function
+                        const functionUrl = `https://us-central1-sift-this.cloudfunctions.net/analyzeSiftMedia`;
+                        
+                        const response = await fetch(functionUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                itemId: itemId,
+                                url: url
+                            })
+                        });
+
+                        if (!response.ok) {
+                            throw new Error(`Function error: ${response.statusText}`);
+                        }
+
+                        const result = await response.json();
+                        
+                        if (result.success) {
+                            alert("✅ Link analyzed and approved!\n\nCheck the gallery to see the AI analysis.");
+                            await this.loadPendingItems();
+                        } else {
+                            throw new Error(result.error || "Unknown error");
+                        }
+                    } catch (error) {
+                        console.error("Error in AI analysis:", error);
+                        alert("❌ Error: " + error.message + "\n\nNote: Make sure Firebase Cloud Function is deployed.");
+                    }
+                }
+            });
+
+            // Initialize the admin store
+            Alpine.store('admin').init();
+        });
+        
+        // Now load Alpine.js AFTER we've set up the listener
+        const alpineScript = document.createElement('script');
+        alpineScript.src = 'https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js';
+        alpineScript.defer = true;
+        document.head.appendChild(alpineScript);
+    </script>
+</body>
+</html>

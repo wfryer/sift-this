@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Teachers collection - read only for public (for dropdown), admin can write
+    match /teachers/{teacherId} {
+      allow read: if true;
+      allow create, update, delete: if request.auth != null 
+        && request.auth.token.email == 'YOUR_ADMIN_EMAIL@gmail.com'; // CHANGE THIS!
+    }
+    
+    // Media items - public can read APPROVED items, anyone can CREATE pending, admin can read/update ALL
+    match /media_items/{itemId} {
+      // Public can read only approved items
+      allow read: if resource.data.status == 'approved';
+      
+      // Anyone can create pending items
+      allow create: if request.resource.data.status == 'pending';
+      
+      // Admin can read ALL items (including pending) and update/delete any
+      allow read, update, delete: if request.auth != null 
+        && request.auth.token.email == 'YOUR_ADMIN_EMAIL@gmail.com'; // CHANGE THIS!
+    }
+    
+    // Teacher applications - anyone can create, only admin can read/update
+    match /teacher_applications/{appId} {
+      allow create: if true;
+      allow read, update, delete: if request.auth != null 
+        && request.auth.token.email == 'YOUR_ADMIN_EMAIL@gmail.com'; // CHANGE THIS!
+    }
+  }
+}
