@@ -1,25 +1,17 @@
 {
   "name": "sift-this-functions",
-  "description": "Firebase Cloud Functions for SIFT This media literacy platform",
-  "version": "1.0.0",
-  "scripts": {
-    "serve": "firebase emulators:start --only functions",
-    "shell": "firebase functions:shell",
-    "start": "npm run shell",
-    "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
-  },
-  "engines": {
-    "node": "18"
-  },
+  "private": true,
   "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
   "dependencies": {
-    "firebase-admin": "^12.0.0",
-    "firebase-functions": "^5.0.0",
-    "@google/generative-ai": "^0.1.3"
+    "@google/genai": "^3.12.0",
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1"
   },
-  "devDependencies": {
-    "firebase-functions-test": "^3.1.0"
+  "scripts": {
+    "test": "node --test test/lib.test.js"
   },
-  "private": true
+  "description": "Cloud Functions for SIFT This"
 }

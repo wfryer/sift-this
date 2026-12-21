@@ -1,128 +1,126 @@
-/**
- * SIFT This - Firebase Cloud Function for AI Media Analysis
- * 
- * This function is triggered when an admin approves a media submission.
- * It uses Google's Gemini API to analyze the content using the SIFT method.
- */
+// SIFT This Cloud Functions (Firebase Functions v2, Node 22).
+//
+// draftEntry        AI drafts an entry's title, summary, tags and ALT text
+// getActivity       a student opens a class activity by its code
+// submitResponse    a student sends a fact check to a class activity
+// getClassResults   a student sees the class results, if the instructor allows it
+// tallyVotes        keeps each entry's helpful count current
+// checkUpload       deletes uploads that are not small, clean JPEGs
 
-const {onRequest} = require("firebase-functions/v2/https");
-const {initializeApp} = require("firebase-admin/app");
-const {getFirestore} = require("firebase-admin/firestore");
-const {GoogleGenerativeAI} = require("@google/generative-ai");
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onObjectFinalized } = require('firebase-functions/v2/storage');
+const { setGlobalOptions } = require('firebase-functions/v2');
+const { defineSecret } = require('firebase-functions/params');
+const logger = require('firebase-functions/logger');
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getStorage } = require('firebase-admin/storage');
+const lib = require('./lib');
 
-// Initialize Firebase Admin
 initializeApp();
 const db = getFirestore();
+setGlobalOptions({ region: 'us-central1', maxInstances: 5 });
 
-// Initialize Gemini AI
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+// The same secret name the first version of SIFT This used.
+const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
+// Change the model without editing code by setting GEMINI_MODEL in functions/.env
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const MAX_RESPONSES = 300;
 
-exports.analyzeSiftMedia = onRequest({
-  cors: true,
-  secrets: ["GEMINI_API_KEY"],
-}, async (req, res) => {
-  // Only allow POST requests
-  if (req.method !== "POST") {
-    return res.status(405).json({error: "Method not allowed"});
-  }
-
-  try {
-    const {itemId, url} = req.body;
-
-    if (!itemId || !url) {
-      return res.status(400).json({error: "Missing itemId or url"});
-    }
-
-    console.log(`Analyzing media item: ${itemId} - ${url}`);
-
-    // Get the Gemini model
-    const model = genAI.getGenerativeModel({model: "gemini-1.5-flash"});
-
-    // Construct the SIFT analysis prompt
-    const prompt = `You are a media literacy educator analyzing online content using the SIFT method (Stop, Investigate, Find trusted sources, Trace claims).
-
-Analyze this URL: ${url}
-
-Provide a JSON response with this exact structure:
-{
-  "title": "A clear, neutral title for this content (max 100 chars)",
-  "summary": "A 2-3 sentence objective summary of what this content claims or shows",
-  "category": "Choose ONE: News, Social Media, Video, Meme, Opinion, Advertisement, Satire, Other",
-  "sift_steps": {
-    "stop": "One sentence: What should viewers consider before sharing? (max 150 chars)",
-    "investigate": "One sentence: What should be verified about the source or claims? (max 150 chars)",
-    "find": "One sentence: What trusted sources could confirm or refute this? (max 150 chars)",
-    "trace": "One sentence: What's the original context or source of this claim? (max 150 chars)"
-  },
-  "credibility_flags": [
-    "List 2-4 specific things to watch out for (e.g. 'Anonymous source', 'Emotional language', 'Misleading thumbnail')"
-  ],
-  "teaching_moment": "One sentence educators could use to discuss this content (max 200 chars)"
+async function roleOf(uid) {
+  const snap = await db.doc(`users/${uid}`).get();
+  return snap.exists ? snap.get('role') : null;
 }
 
-Important:
-- Be objective and educational, not judgmental
-- Focus on media literacy skills, not political opinions
-- If you cannot access the URL content, analyze based on the URL structure and domain
-- Keep all fields concise - this is for student learning
-
-Respond ONLY with valid JSON, no other text.`;
-
-    // Call Gemini API
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text();
-
-    console.log("Raw Gemini response:", text);
-
-    // Parse the JSON response
-    let aiAnalysis;
-    try {
-      // Try to extract JSON from markdown code blocks if present
-      const jsonMatch = text.match(/```json\n([\s\S]*?)\n```/) ||
-                       text.match(/```\n([\s\S]*?)\n```/) ||
-                       text.match(/{[\s\S]*}/);
-
-      const jsonText = jsonMatch ? jsonMatch[1] || jsonMatch[0] : text;
-      aiAnalysis = JSON.parse(jsonText.trim());
-    } catch (parseError) {
-      console.error("JSON parse error:", parseError);
-      console.error("Text received:", text);
-
-      // Fallback response if parsing fails
-      aiAnalysis = {
-        title: "Analysis Error",
-        summary: "AI analysis encountered an error parsing the response.",
-        category: "Other",
-        sift_steps: {
-          stop: "Manual review needed",
-          investigate: "Verify the source directly",
-          find: "Search for trusted coverage",
-          trace: "Check original source",
-        },
-        credibility_flags: ["AI parsing error - manual review required"],
-        teaching_moment: "Use this as an example of AI limitations",
-      };
-    }
-
-    // Update Firestore with analysis and approve
-    await db.collection("media_items").doc(itemId).update({
-      status: "approved",
-      ai_response: aiAnalysis,
-      analyzed_at: new Date(),
+exports.draftEntry = onCall({ secrets: [GEMINI_API_KEY], timeoutSeconds: 90, memory: '512MiB' }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const role = await roleOf(req.auth.uid);
+  if (!['contributor', 'moderator'].includes(role)) throw new HttpsError('permission-denied', 'Only approved contributors can use AI drafts.');
+  const d = req.data || {};
+  const text = lib.clean(d.text, 60000);
+  if (text.length < 60) throw new HttpsError('invalid-argument', 'Paste the full fact check first.');
+  const images = lib.cleanImages(d.images);
+  const prompt = lib.buildPrompt({ text, advertiser: d.advertiser, platform: d.platform, imageCount: images.length });
+  try {
+    const { GoogleGenAI } = require('@google/genai');
+    const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY.value() });
+    const res = await ai.models.generateContent({
+      model: MODEL,
+      contents: [{ role: 'user', parts: [{ text: prompt.user }, ...images.map(data => ({ inlineData: { mimeType: 'image/jpeg', data } }))] }],
+      config: { systemInstruction: prompt.system, responseMimeType: 'application/json', responseJsonSchema: lib.DRAFT_SCHEMA, temperature: 0.3 }
     });
+    return lib.sanitizeDraft(JSON.parse(res.text || '{}'), images.length);
+  } catch (e) {
+    logger.error('draftEntry failed', { model: MODEL, message: e && e.message });
+    throw new HttpsError('unavailable', 'The AI draft did not work this time. You can fill in these fields yourself.');
+  }
+});
 
-    console.log(`Successfully analyzed and approved item: ${itemId}`);
+async function activityOr404(code) {
+  const c = lib.normalizeCode(code);
+  if (!c) throw new HttpsError('invalid-argument', 'That is not a valid class code.');
+  const snap = await db.doc(`activities/${c}`).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'No activity has that code. Check it with your instructor.');
+  return { code: c, ref: snap.ref, a: snap.data() };
+}
 
-    return res.json({
-      success: true,
-      analysis: aiAnalysis,
-    });
-  } catch (error) {
-    console.error("Error in analyzeSiftMedia:", error);
-    return res.status(500).json({
-      success: false,
-      error: error.message,
-    });
+exports.getActivity = onCall(async (req) => {
+  const { code, a } = await activityOr404((req.data || {}).code);
+  const e = await db.doc(`entries/${a.entryId}`).get();
+  if (!e.exists || e.get('status') !== 'published') throw new HttpsError('not-found', 'The ad for this activity is not available.');
+  const img = (e.get('images') || [])[0] || {};
+  return {
+    code, title: a.title, ask: a.ask || '', open: a.open !== false, share: !!a.share, sample: !!a.sample,
+    ad: { url: img.url || '', alt: img.alt || '', advertiser: e.get('adv') || '', platform: e.get('plat') || '' }
+  };
+});
+
+exports.submitResponse = onCall(async (req) => {
+  const d = req.data || {};
+  const { code, ref, a } = await activityOr404(d.code);
+  if (a.open === false) throw new HttpsError('failed-precondition', 'This activity is closed.');
+  const checked = lib.cleanResponse(d.response);
+  if (!checked.ok) throw new HttpsError('invalid-argument', 'Still needed: ' + checked.missing.join(', ') + '.');
+  const n = (await ref.collection('responses').count().get()).data().count;
+  if (n >= MAX_RESPONSES) throw new HttpsError('resource-exhausted', 'This activity already has the most responses it can take.');
+  const doc = await ref.collection('responses').add({ ...checked.value, createdAt: FieldValue.serverTimestamp() });
+  return { id: doc.id, code, share: !!a.share };
+});
+
+exports.getClassResults = onCall(async (req) => {
+  const d = req.data || {};
+  const { ref, a } = await activityOr404(d.code);
+  if (!a.share) throw new HttpsError('permission-denied', 'Your instructor will share the class results.');
+  if (typeof d.id !== 'string' || !/^[A-Za-z0-9]{10,40}$/.test(d.id) || !(await ref.collection('responses').doc(d.id).get()).exists) {
+    throw new HttpsError('permission-denied', 'Submit your own fact check to see the class results.');
+  }
+  const all = (await ref.collection('responses').orderBy('createdAt').get()).docs.map(s => s.data());
+  const e = await db.doc(`entries/${a.entryId}`).get();
+  return { title: a.title, sample: !!a.sample, verdict: e.get('verdict') || '', entryId: a.entryId, ...lib.classResults(all) };
+});
+
+exports.tallyVotes = onDocumentWritten('entries/{entryId}/votes/{uid}', async (event) => {
+  const entry = db.doc(`entries/${event.params.entryId}`);
+  const n = (await entry.collection('votes').where('v', '==', 1).count().get()).data().count;
+  // update() fails if the entry is gone, so a stray vote never creates one.
+  await entry.update({ helpful: n }).catch(e => logger.warn('tallyVotes skipped', { entry: event.params.entryId, message: e.message }));
+});
+
+exports.checkUpload = onObjectFinalized({ memory: '256MiB' }, async (event) => {
+  const o = event.data;
+  if (!o.name || !o.name.startsWith('uploads/')) return;
+  const file = getStorage().bucket(o.bucket).file(o.name);
+  let reason = '';
+  if (o.contentType !== 'image/jpeg') reason = 'not a JPEG';
+  else if (Number(o.size) > 700 * 1024) reason = 'too large';
+  else {
+    const [head] = await file.download({ start: 0, end: 131071 });
+    if (!lib.isJpeg(head)) reason = 'not a JPEG';
+    else if (lib.jpegHasApp1(head)) reason = 'has EXIF or XMP data';
+  }
+  if (reason) {
+    logger.warn('Deleted upload', { name: o.name, reason });
+    await file.delete({ ignoreNotFound: true });
   }
 });

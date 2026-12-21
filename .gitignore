@@ -40,3 +40,8 @@ logs/
 *.tmp
 *.bak
 *~
+
+# Project settings for the site (see SETUP.md). Kept out of GitHub.
+public/config.js
+tests/node_modules/
+__pycache__/

@@ -1,0 +1,13 @@
+{
+  "name": "sift-this-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "cd .. && npx --prefix tests firebase emulators:exec --project demo-sift --only firestore,storage \"node --test tests/rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.1",
+    "firebase-tools": "^16.0.1"
+  }
+}

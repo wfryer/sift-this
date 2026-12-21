@@ -1,32 +1,169 @@
 rules_version = '2';
+
+// SIFT This security rules.
+// Roles live in users/{uid}.role: 'pending', 'contributor', 'moderator' or 'declined'.
+// Only moderators change roles. Students in class activities have no account:
+// they reach activities only through Cloud Functions, which these rules do not limit.
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Teachers collection - read only for public (for dropdown), admin can write
-    match /teachers/{teacherId} {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasRole(roles) { return signedIn() && exists(userPath()) && get(userPath()).data.role in roles; }
+    function isMod() { return hasRole(['moderator']); }
+    function isContrib() { return hasRole(['contributor', 'moderator']); }
+    function str(v, max) { return v is string && v.size() <= max; }
+    function reqStr(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function verdict(v) { return v in ['supported', 'misleading', 'false', 'unproven']; }
+    function httpsOrEmpty(v) { return v is string && v.size() <= 500 && v.matches('^(https://[^\\s]+)?$'); }
+    function data() { return request.resource.data; }
+    function entryDoc(id) { return get(/databases/$(database)/documents/entries/$(id)); }
+
+    // Private account record: role and access request. Owners and moderators only.
+    match /users/{uid} {
+      allow read: if signedIn() && (me() == uid || isMod());
+      allow create: if signedIn() && me() == uid
+        && data().keys().hasOnly(['role', 'name', 'why', 'over18', 'email', 'requestedAt'])
+        && data().role == 'pending' && data().over18 == true
+        && reqStr(data().name, 60) && reqStr(data().why, 1500)
+        && data().email == request.auth.token.email
+        && data().requestedAt == request.time;
+      allow update, delete: if isMod();
+    }
+
+    // Public profile: name, bio and one link. Never an email address.
+    match /profiles/{uid} {
       allow read: if true;
-      allow create, update, delete: if request.auth != null 
-        && request.auth.token.email == 'YOUR_ADMIN_EMAIL@gmail.com'; // CHANGE THIS!
+      allow create, update: if isMod() || (signedIn() && me() == uid
+        && data().keys().hasOnly(['name', 'bio', 'link', 'joined'])
+        && reqStr(data().name, 60) && str(data().get('bio', ''), 600)
+        && httpsOrEmpty(data().get('link', ''))
+        && (resource == null ? data().joined == request.time : data().joined == resource.data.joined));
+      allow delete: if isMod();
     }
-    
-    // Media items - public can read APPROVED items, anyone can CREATE pending, admin can read/update ALL
-    match /media_items/{itemId} {
-      // Public can read only approved items
-      allow read: if resource.data.status == 'approved';
-      
-      // Anyone can create pending items
-      allow create: if request.resource.data.status == 'pending';
-      
-      // Admin can read ALL items (including pending) and update/delete any
-      allow read, update, delete: if request.auth != null 
-        && request.auth.token.email == 'YOUR_ADMIN_EMAIL@gmail.com'; // CHANGE THIS!
+
+    // Site settings, such as hiding sample entries.
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if isMod();
     }
-    
-    // Teacher applications - anyone can create, only admin can read/update
-    match /teacher_applications/{appId} {
-      allow create: if true;
-      allow read, update, delete: if request.auth != null 
-        && request.auth.token.email == 'YOUR_ADMIN_EMAIL@gmail.com'; // CHANGE THIS!
+
+    // ---------- entries ----------
+
+    function entryFields() {
+      return ['title', 'sub', 'sum', 'v', 'cat', 'tags', 'suit', 'adv', 'plat', 'seen', 'where',
+              'images', 'refl', 'text', 'byUid', 'byName', 'status', 'createdAt', 'updatedAt'];
+    }
+    // extra: keys allowed beyond the contributor's own fields, such as a moderator's note on a returned entry.
+    function validEntry(extra) {
+      return data().keys().hasOnly(entryFields().concat(extra))
+        && reqStr(data().title, 80) && str(data().sub, 140) && reqStr(data().sum, 2000)
+        && verdict(data().v) && reqStr(data().cat, 40) && data().tags is list && data().tags.size() <= 6
+        && reqStr(data().suit, 20) && reqStr(data().adv, 120) && reqStr(data().plat, 40)
+        && reqStr(data().seen, 10) && str(data().where, 200)
+        && data().images is list && data().images.size() >= 1 && data().images.size() <= 3
+        && data().images[0].url is string
+        && reqStr(data().refl, 3000) && str(data().text, 60000)
+        && data().byUid == me() && reqStr(data().byName, 60)
+        && data().status == 'pending' && data().updatedAt == request.time;
+    }
+
+    match /entries/{entryId} {
+      allow read: if resource.data.status == 'published'
+        || (signedIn() && resource.data.byUid == me()) || isMod();
+
+      allow create: if isMod() || (isContrib() && validEntry([]) && data().createdAt == request.time);
+
+      // Owners may edit and resend an entry until it is published.
+      allow update: if isMod() || (isContrib() && resource.data.byUid == me()
+        && resource.data.status in ['pending', 'returned']
+        && validEntry(['note']) && data().createdAt == resource.data.createdAt);
+
+      allow delete: if isMod() || (signedIn() && resource.data.byUid == me() && resource.data.status != 'published');
+
+      // Each AI fact check of the ad, with the setup that produced it.
+      match /checks/{checkId} {
+        function validCheck() {
+          return data().keys().hasOnly(['plat', 'model', 'eff', 'acct', 'web', 'prompt', 'ran', 'av', 'url', 'gist', 'text', 'byUid', 'byName', 'status', 'createdAt'])
+            && reqStr(data().plat, 40) && reqStr(data().model, 60) && reqStr(data().eff, 40) && reqStr(data().acct, 40)
+            && reqStr(data().web, 20) && reqStr(data().prompt, 60) && reqStr(data().ran, 10) && verdict(data().av)
+            && httpsOrEmpty(data().url) && reqStr(data().gist, 1500) && str(data().text, 60000)
+            && data().byUid == me() && reqStr(data().byName, 60) && data().status == 'pending';
+        }
+        allow read: if resource.data.status == 'published'
+          || (signedIn() && resource.data.byUid == me()) || isMod();
+        // A check goes on a published ad, or on your own ad while it waits.
+        // getAfter() sees the entry when it is written in the same batch as its first check.
+        allow create: if isMod() || (isContrib() && validCheck() && data().createdAt == request.time
+          && (getAfter(/databases/$(database)/documents/entries/$(entryId)).data.status == 'published'
+              || getAfter(/databases/$(database)/documents/entries/$(entryId)).data.byUid == me()));
+        allow update: if isMod() || (isContrib() && resource.data.byUid == me()
+          && resource.data.status == 'pending' && validCheck() && data().createdAt == resource.data.createdAt);
+        allow delete: if isMod() || (signedIn() && resource.data.byUid == me() && resource.data.status == 'pending');
+      }
+
+      // Comments are held until a moderator approves them.
+      match /comments/{commentId} {
+        allow read: if resource.data.status == 'approved'
+          || (signedIn() && resource.data.uid == me()) || isMod();
+        allow create: if signedIn() && entryDoc(entryId).data.status == 'published'
+          && data().keys().hasOnly(['uid', 'name', 'text', 'status', 'at'])
+          && data().uid == me() && reqStr(data().name, 40) && reqStr(data().text, 2000)
+          && data().status == 'pending' && data().at == request.time;
+        allow update, delete: if isMod();
+      }
+
+      // One helpful vote per signed-in person. tallyVotes keeps the count.
+      match /votes/{uid} {
+        allow read: if true;
+        allow create, update: if signedIn() && me() == uid && entryDoc(entryId).data.status == 'published'
+          && data().keys().hasOnly(['v']) && data().v in [1, -1];
+        allow delete: if signedIn() && me() == uid;
+      }
+    }
+
+    // Collection group queries: moderator queues and profile pages.
+    match /{path=**}/checks/{checkId} {
+      allow read: if resource.data.status == 'published'
+        || (signedIn() && resource.data.byUid == me()) || isMod();
+    }
+    match /{path=**}/comments/{commentId} {
+      allow read: if resource.data.status == 'approved' || isMod();
+    }
+
+    // Anyone can report a problem; only moderators read reports.
+    match /reports/{reportId} {
+      allow create: if data().keys().hasOnly(['entryId', 'kind', 'text', 'at', 'uid'])
+        && reqStr(data().entryId, 60) && reqStr(data().kind, 60) && reqStr(data().text, 2000)
+        && data().at == request.time
+        && (!('uid' in data()) || (signedIn() && data().uid == me()));
+      allow read, update, delete: if isMod();
+    }
+
+    // ---------- class activities ----------
+    // The document ID is the class code. Students use Cloud Functions.
+
+    match /activities/{code} {
+      allow read: if signedIn() && (resource.data.byUid == me() || isMod());
+      allow create: if isMod() || (isContrib() && code.matches('^[A-Z0-9]{4,8}$')
+        && data().keys().hasOnly(['title', 'ask', 'entryId', 'byUid', 'open', 'share', 'createdAt'])
+        && reqStr(data().title, 140) && str(data().ask, 1500) && data().byUid == me()
+        && data().open is bool && data().share is bool && data().createdAt == request.time
+        && entryDoc(data().entryId).data.status == 'published');
+      allow update: if isMod() || (signedIn() && resource.data.byUid == me()
+        && data().diff(resource.data).affectedKeys().hasOnly(['open', 'share', 'title', 'ask']));
+      allow delete: if isMod() || (signedIn() && resource.data.byUid == me());
+
+      match /responses/{responseId} {
+        function activityOwner() {
+          return get(/databases/$(database)/documents/activities/$(code)).data.byUid == me();
+        }
+        allow read: if signedIn() && (activityOwner() || isMod());
+        allow create: if isMod();
+        allow delete: if signedIn() && (activityOwner() || isMod());
+      }
     }
   }
 }

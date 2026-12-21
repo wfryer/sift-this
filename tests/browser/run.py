@@ -1,0 +1,309 @@
+# Browser test of every SIFT This flow, using stand-in Firebase modules (tests/browser/mock).
+# Run: python3 tests/browser/run.py  (needs Playwright for Python and Pillow)
+import asyncio, base64, io, json, os, re, sys
+from pathlib import Path
+from playwright.async_api import async_playwright
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+PUB, MOCK = ROOT / 'public', Path(__file__).parent / 'mock'
+SITE = 'https://sift.test/'
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
+FAKE_CONFIG = b"export const firebaseConfig = { apiKey: 'test-key', authDomain: 'x', projectId: 'demo-sift', storageBucket: 'x', appId: 'x' };"
+MOD = {'uid': 'u-mod', 'email': 'mod@example.com', 'displayName': 'Wes Mod'}
+NEW = {'uid': 'u-new', 'email': 'new@example.com', 'displayName': 'Nia Learner'}
+INIT = """
+window.__mock = { user: null, listeners: [], db: new Map([
+  ['users/u-mod', { role: 'moderator', name: 'Wes Mod', why: 'x', over18: true, email: 'mod@example.com', requestedAt: 1 }],
+  ['profiles/u-mod', { name: 'Wes Mod', bio: '', link: '', joined: Date.UTC(2026, 0, 5) }]
+]) };
+window.__downloads = [];
+const _click = HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click = function () { if (this.download) { window.__downloads.push({ name: this.download, href: this.href }); return; } return _click.call(this); };
+window.confirm = () => true;
+"""
+
+fails, notes, errors = [], [], []
+def check(ok, msg):
+    (notes if ok else fails).append(('PASS ' if ok else 'FAIL ') + msg)
+
+def big_photo():
+    # A large noisy photo with GPS data in its EXIF, like a phone camera picture.
+    im = Image.effect_noise((3024, 4032), 70).convert('RGB')
+    exif = Image.Exif(); exif[0x8825] = {1: 'N', 2: (35.0, 12.0, 30.0)}; exif[0x010F] = 'Phone maker'
+    b = io.BytesIO(); im.save(b, 'JPEG', quality=95, exif=exif.tobytes()); return b.getvalue()
+
+async def route(r):
+    url = r.request.url
+    if url.startswith('https://www.gstatic.com/firebasejs/13.5.1/'):
+        f = MOCK / url.rsplit('/', 1)[1]
+        return await r.fulfill(body=f.read_bytes(), content_type='text/javascript')
+    if url.startswith(SITE):
+        p = url[len(SITE):].split('#')[0].split('?')[0] or 'index.html'
+        if p == 'config.js': return await r.fulfill(body=FAKE_CONFIG, content_type='text/javascript')
+        f = PUB / p
+        if f.is_file():
+            ct = 'text/javascript' if p.endswith('.js') else 'text/html' if p.endswith('.html') else 'application/octet-stream'
+            return await r.fulfill(body=f.read_bytes(), content_type=ct)
+        return await r.fulfill(status=404, body=b'not found')
+    if 'fonts.googleapis.com' in url or 'fonts.gstatic.com' in url: return await r.fulfill(body=b'', content_type='text/css')
+    return await r.abort()
+
+async def main():
+    photo = big_photo()
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME)
+        for w, h, label in [(390, 844, 'phone'), (1366, 900, 'laptop')]:
+            ctx = await b.new_context(viewport={'width': w, 'height': h})
+            await ctx.route('**/*', route)
+            await ctx.add_init_script(INIT)
+            pg = await ctx.new_page()
+            pg.on('pageerror', lambda e: errors.append(f'{label}: {e}'))
+            pg.on('console', lambda m: errors.append(f'{label} console: {m.text}') if m.type == 'error' else None)
+            await run(pg, label, photo)
+            await ctx.close()
+        await b.close()
+
+async def run(pg, L, photo):
+    T = lambda m: f'[{L}] {m}'
+    async def nav(h): await pg.evaluate(f"location.hash={json.dumps(h)}"); await pg.wait_for_timeout(120)
+    async def text(sel='#view'): return await pg.inner_text(sel)
+    async def over(tag):
+        o = await pg.evaluate("document.documentElement.scrollWidth - innerWidth")
+        check(o <= 0, T(f'no sideways scrolling on {tag} ({o}px)'))
+    async def sign_in(u):
+        await pg.evaluate(f"window.__mock.nextUser = {json.dumps(u)}")
+        btn = pg.locator('#acct [data-do=signin]')
+        if await btn.count(): await btn.click()
+        else: await pg.click('[data-do=signin]')
+        await pg.wait_for_function(f"document.querySelector('#acct a') && document.querySelector('#acct a').textContent.length > 0")
+        await pg.wait_for_timeout(150)
+    async def sign_out():
+        await pg.evaluate("window.__mock.user = null; window.__mock.listeners.forEach(cb => cb(null))")
+        await pg.wait_for_selector('#acct [data-do=signin]')
+    async def toast(): return await pg.inner_text('#toast')
+    async def shot(name):
+        d = os.environ.get('SHOTS')
+        if d: await pg.screenshot(path=f'{d}/{L}-{name}.png', full_page=True)
+
+    await pg.goto(SITE, wait_until='domcontentloaded')
+    await pg.wait_for_selector('#grid')
+    check('No fact checks are published yet' in await text(), T('empty library message'))
+    for h in ['about', 'classroom', 'submit']:
+        await nav(h); await over(h)
+    check('Sign in with Google' in await text(), T('submit asks visitors to sign in'))
+    await nav('review'); check('not available' in await text(), T('visitors cannot open review'))
+
+    # Moderator loads the sample entries.
+    await sign_in(MOD)
+    check(await pg.is_visible('#nav-review'), T('moderator sees Review link'))
+    await nav('review'); await pg.wait_for_selector('[data-do=seed]')
+    await pg.click('[data-do=seed]'); await pg.wait_for_selector('[data-do=samples]')
+    check('Sample entries loaded' in await toast(), T('samples load'))
+    await nav('library')
+    n = await pg.locator('#grid .card').count(); check(n == 6, T(f'library shows 6 sample cards ({n})'))
+    check(await pg.locator('#grid .smp').count() == 6, T('every sample card is labeled Sample'))
+    check(await pg.is_visible('#hero [data-do=judge]'), T('hero asks the reader to judge'))
+    await pg.click('#hero [data-do=judge][data-v=false]')
+    check('agree' in await text('#hero'), T('hero answer for matching verdict'))
+    await pg.fill('#q', 'timer'); n = await pg.locator('#grid .card').count(); check(n >= 1, T(f'search finds timer ads ({n})'))
+    await pg.fill('#q', ''); await pg.dispatch_event('#q', 'input')
+    await pg.select_option('#s-v', 'supported'); check(await pg.locator('#grid .card').count() == 1, T('verdict filter'))
+    await pg.select_option('#s-v', '')
+    await pg.check('#hide'); check(await pg.locator('#grid .v:has-text("Verdict hidden")').count() == 6, T('hide verdicts on cards'))
+    await pg.uncheck('#smp'); check('sample entries are hidden' in await text(), T('hide samples for one reader'))
+    await pg.check('#smp')
+    await over('library'); await shot('library')
+
+    # An ad page with the verdict hidden, then revealed.
+    await pg.click('#grid .card >> nth=0'); await pg.wait_for_selector('[data-do=show]')
+    await pg.click('[data-do=show]'); await pg.wait_for_selector('.v.big')
+    check(await pg.locator('.samp').count() == 1, T('sample banner on sample ad'))
+    await nav('library'); await pg.uncheck('#hide')
+    await nav('ad-sample-plug'); await pg.wait_for_selector('[data-do=open]')
+    await pg.click('[data-do=open]'); await pg.wait_for_selector('#cmp')
+    await shot('ad'); await pg.select_option('#cmp', 'acct'); check('School or work managed' in await text() or 'Personal' in await text(), T('compare checks by account type'))
+    await over('ad page')
+    await pg.click('[data-do=vote][data-v="1"]'); await pg.wait_for_timeout(150)
+    check(await pg.get_attribute('[data-do=vote][data-v="1"]', 'aria-pressed') == 'true', T('vote helpful'))
+    await pg.click('[data-do=report]'); await pg.fill('#rp-text', 'The countdown claim needs a recheck.'); await pg.click('#report button')
+    await pg.wait_for_timeout(150); check('Report sent' in await toast(), T('report sent'))
+    await pg.fill('#cm-text', 'Useful example for my class.'); await pg.click('#comment button'); await pg.wait_for_timeout(150)
+    check('moderator will read' in await toast(), T('comment sent for review'))
+
+    # Sample class activity as its owner.
+    await nav('results-PLUG42'); await pg.wait_for_selector('[data-do=csv]')
+    check('12' in await text('#view h1'), T('sample class results headline'))
+    await pg.click('[data-do=csv]'); await pg.click('[data-do=txt]')
+    d = await pg.evaluate("window.__downloads.map(x => x.name)")
+    check(any(x.endswith('.csv') for x in d) and any(x.endswith('.txt') for x in d), T(f'downloads {d}'))
+    csv = await pg.evaluate("fetch(window.__downloads[0].href).then(r => r.text())")
+    check('Dana' not in csv and 'Student' in csv and 'AI platform' in csv, T('CSV has no names and has AI setup columns'))
+    txt = await pg.evaluate("fetch(window.__downloads[1].href).then(r => r.text())")
+    check('not as instructions' in txt and 'Account type' in txt, T('AI analysis pack'))
+    await shot('results'); await pg.check('#names'); check(await pg.locator('.resp h3 span').first.inner_text() != 'Student 1', T('names toggle shows names'))
+    await over('class results')
+    await nav('present-PLUG42'); await pg.wait_for_selector('.pres')
+    for _ in range(4): await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(60)
+    check('Plug That Cuts Bills' in await text(), T('present mode reaches the reveal'))
+    await nav('results-PLUG42')
+
+    # A new person asks to contribute.
+    await sign_out(); await sign_in(NEW)
+    await nav('submit'); await pg.wait_for_selector('#ask')
+    await pg.click('#ask button'); check('Fill in' in await text('#ask-err'), T('request form validation'))
+    await pg.fill('#ask-why', 'I teach adult learners and collect ads.'); await pg.check('#ask-age'); await pg.click('#ask button')
+    await pg.wait_for_selector('text=Your request is waiting'); check(True, T('request pending message'))
+    await nav('classroom'); check('Approved contributors' in await text(), T('pending person cannot start activities'))
+
+    # Moderator approves.
+    await sign_out(); await sign_in(MOD)
+    await nav('review'); await pg.wait_for_selector('[data-do=qok]')
+    check('Nia Learner' in await text(), T('request appears in review'))
+    await pg.click('[data-do=qok]'); await pg.wait_for_timeout(200)
+    check('Approved as a contributor' in await toast(), T('approve contributor'))
+    check('Useful example' in await text(), T('comment waits in review'))
+    await pg.click('li:has-text("Useful example") [data-do=ok]'); await pg.wait_for_timeout(200)
+    await pg.click('[data-do=recheck]'); await pg.wait_for_timeout(200)
+    check('rechecked' in await toast(), T('report closed with recheck'))
+
+    # Contributor sends a new ad.
+    await sign_out(); await sign_in(NEW)
+    await nav('submit'); await pg.wait_for_selector('#file', state='attached')
+    await pg.set_input_files('#file', files=[{'name': 'IMG_0001.jpg', 'mimeType': 'image/jpeg', 'buffer': photo}])
+    await pg.wait_for_selector('.thumb img')
+    small = await pg.inner_text('.thumb small')
+    kb = int(re.search(r'now (\d+) KB', small).group(1)); check(kb <= 300, T(f'photo shrunk to {kb} KB ({small})'))
+    dims = await pg.evaluate("new Promise(ok => { const i = new Image(); i.onload = () => ok([i.naturalWidth, i.naturalHeight]); i.src = document.querySelector('.thumb img').src; })")
+    check(max(dims) <= 1600, T(f'longest side at most 1600 ({dims})'))
+    await pg.click('[data-do=cover]'); await pg.wait_for_selector('#cv')
+    await pg.locator('#cv').scroll_into_view_if_needed(); await pg.wait_for_timeout(100)
+    box = await pg.locator('#cv').bounding_box()
+    await pg.mouse.move(box['x'] + 10, box['y'] + 10); await pg.mouse.down(); await pg.mouse.move(box['x'] + 120, box['y'] + 60); await pg.mouse.up()
+    await pg.click('[data-do=coverdone]'); check(await pg.locator('[data-do=uncover]').count() == 1, T('cover names or faces'))
+    await pg.fill('#f-adv', 'BrightSave Energy'); await pg.select_option('#f-plat', 'Facebook'); await pg.fill('#f-seen', '2026-12-18')
+    await pg.click('[data-do=draft]'); check('Paste the full fact check' in await text('#draft-msg'), T('draft needs pasted text'))
+    for k, v in {'plat': 'Claude', 'eff': 'Thinking or extended', 'acct': 'Personal, paid', 'web': 'On', 'prompt': 'SIFT or Deep Background prompt', 'av': 'misleading'}.items():
+        await pg.select_option(f'#c0-{k}', v)
+    await pg.fill('#c0-model', 'Opus 5.5'); await pg.fill('#c0-ran', '2026-12-18'); await pg.fill('#c0-url', 'https://claude.ai/share/test-123')
+    await pg.fill('#f-text', 'The ad claims a 90 percent bill reduction. No test results are shown and the seller has no address. ' * 3)
+    await pg.fill('#f-refl', 'I saw this on Facebook while reading about winter heating costs. Now I feel more skeptical.')
+    await pg.click('[data-do=draft]'); await pg.wait_for_selector('#draft:not([hidden])')
+    check(await pg.input_value('#f-title') == 'Test Ad Claim Check', T('AI draft fills title'))
+    check('Drafted ALT text' in await pg.input_value('#f-alt0'), T('AI draft fills ALT text'))
+    sent = await pg.evaluate("window.__mock.lastDraft.images.length"); check(sent == 1, T('draft received the screenshot'))
+    await pg.click('[data-do=second]'); await pg.select_option('#c1-plat', 'Claude')
+    for k, v in {'eff': 'Fast or standard', 'acct': 'School or work managed', 'web': 'Off', 'prompt': 'My own question', 'av': 'unproven'}.items():
+        await pg.select_option(f'#c1-{k}', v)
+    await pg.fill('#c1-model', 'Not shown'); await pg.fill('#c1-ran', '2026-12-19')
+    await pg.click('#entry button.go:has-text("Send to a moderator")')
+    check('different platform' in await text('#ferr'), T('second check must use another platform'))
+    await pg.select_option('#c1-plat', 'Gemini')
+    await over('submit form'); await shot('submit')
+    await pg.click('#entry button.go:has-text("Send to a moderator")')
+    await pg.wait_for_selector('text=Only you can see these', timeout=8000)
+    check('Sent to a moderator' in await toast(), T('entry sent'))
+    up = await pg.evaluate("""(() => { const f = [...window.__mock.files.values()][0]; const b = atob(f.url.split(',')[1]);
+        let app1 = false; for (let i = 2; i < Math.min(b.length, 65536) - 1; i++) if (b.charCodeAt(i) === 0xFF && b.charCodeAt(i + 1) === 0xE1) { app1 = true; break; }
+        return { size: f.size, type: f.type, app1, n: window.__mock.files.size }; })()""")
+    check(up['type'] == 'image/jpeg' and up['size'] < 700 * 1024 and not up['app1'], T(f'uploaded file is a small JPEG with no EXIF {up}'))
+
+    # Moderator returns it with a note.
+    await sign_out(); await sign_in(MOD)
+    await nav('review'); await pg.wait_for_selector('[data-do=publish]')
+    await shot('review'); check('BrightSave Energy' in await text() and 'Opus 5.5' in await text(), T('new ad in review with its AI setup'))
+    await pg.click('[data-do=return]'); check('Add a note' in await toast(), T('return needs a note'))
+    eid = await pg.evaluate("[...window.__mock.db.keys()].find(k => /^entries\\/id/.test(k)).split('/')[1]")
+    await pg.fill(f'#mn-{eid}', 'Please name the Facebook page that ran the ad.')
+    await pg.click('[data-do=return]'); await pg.wait_for_timeout(200)
+
+    # Contributor edits and resends.
+    await sign_out(); await sign_in(NEW)
+    await nav('me'); await pg.wait_for_selector('[data-do=edit]')
+    check('name the Facebook page' in await text(), T('returned note shown on profile'))
+    await pg.click('[data-do=edit]'); await pg.wait_for_selector('#f-adv')
+    check(await pg.input_value('#c1-plat') == 'Gemini', T('edit form keeps both checks'))
+    await pg.fill('#f-adv', 'BrightSave Energy (Facebook page "Bright Save Deals")')
+    await pg.click('#entry button.go:has-text("Resend")'); await pg.wait_for_selector('text=Waiting for a moderator', timeout=8000)
+    doc = await pg.evaluate(f"window.__mock.db.get('entries/{eid}')")
+    check('note' not in doc and doc['status'] == 'pending', T('resend clears the note'))
+    nchecks = await pg.evaluate(f"[...window.__mock.db.keys()].filter(k => k.startsWith('entries/{eid}/checks/')).length")
+    check(nchecks == 2, T(f'resend keeps two checks, no duplicates ({nchecks})'))
+
+    # Moderator publishes.
+    await sign_out(); await sign_in(MOD)
+    await nav('review'); await pg.wait_for_selector('[data-do=publish]')
+    await pg.select_option(f'#mv-{eid}', 'misleading'); await pg.click('[data-do=publish]'); await pg.wait_for_timeout(250)
+    check('Published' in await toast(), T('publish'))
+    await nav('library'); check('Test Ad Claim Check' in await text('#grid'), T('published entry in library'))
+    first = await pg.locator('#grid .card h3').first.inner_text(); check(first == 'Test Ad Claim Check', T('real entries sort before samples'))
+    check('no evidence for its main claim' in await text('#hero'), T('hero prefers a real entry'))
+    await nav('ad-' + eid); await pg.wait_for_selector('[data-do=open]')
+    await pg.click('[data-do=open]'); check('Cross-checked' in await text(), T('cross-checked badge'))
+    check('Waiting for review' not in await text(), T('published checks show as published'))
+
+    # Contributor adds a check to a sample ad and starts a class activity.
+    await sign_out(); await sign_in(NEW)
+    await nav('check-sample-grant'); await pg.wait_for_selector('#chkform')
+    await pg.click('#chkform button.go'); check('Still needed' in await text('#kerr'), T('added check validation'))
+    for k, v in {'plat': 'Perplexity', 'eff': 'Deep research', 'acct': 'Personal, free', 'web': 'On', 'prompt': 'My own question', 'av': 'false'}.items():
+        await pg.select_option(f'#k-{k}', v)
+    await pg.fill('#k-model', 'Not shown'); await pg.fill('#k-ran', '2026-12-20'); await pg.fill('#k-url', 'https://perplexity.ai/search/test'); await pg.fill('#k-gist', 'No agency offers this benefit.')
+    await pg.click('#chkform button.go'); await pg.wait_for_selector('[data-do=open]')
+    await pg.click('[data-do=open]'); check('Waiting for review' in await text(), T('own added check shows as waiting'))
+    await nav('ad-' + eid); await pg.wait_for_selector('[data-do=newact]'); await pg.click('[data-do=newact]')
+    await pg.wait_for_selector('#act'); check(await pg.input_value('#act-ad') == eid, T('activity form starts with that ad'))
+    await pg.click('#act button.go'); await pg.wait_for_selector('.code')
+    code = (await pg.inner_text('.code')).strip(); check(re.fullmatch(r'[A-Z2-9]{6}', code) is not None, T(f'class code {code}'))
+    await over('new activity')
+
+    # Profile editing.
+    await nav('me'); await pg.wait_for_selector('[data-do=editprofile]')
+    await pg.click('[data-do=editprofile]'); await pg.fill('#pf-link', 'http://not-secure.example'); await pg.click('#profile button')
+    check('https' in await text('#pf-err'), T('profile link must be https'))
+    await pg.fill('#pf-link', 'https://example.com/nia'); await pg.fill('#pf-bio', 'Adult learner.'); await pg.click('#profile button'); await pg.wait_for_timeout(150)
+    check('Adult learner.' in await text(), T('profile saved'))
+    check('Test Ad Claim Check' in await text(), T('profile lists published work')); await shot('profile')
+
+    # A student with no account joins and submits.
+    await sign_out()
+    await nav('classroom'); await pg.fill('#code', code.lower()); await pg.click('#join button'); await pg.wait_for_selector('#j-name')
+    await pg.fill('#j-name', 'Sam'); await pg.select_option('#j-first', 'supported')
+    for k in ['stop', 'inv', 'find', 'trace']: await pg.fill('#j-' + k, 'Answer for ' + k)
+    await pg.select_option('#j-final', 'misleading'); await pg.select_option('#j-conf', '4')
+    await pg.click('#answerform button.go'); check('AI platform' in await text('#jerr'), T('student must record AI setup'))
+    await pg.select_option('#j-plat', 'I did not use AI')
+    await over('join form')
+    await pg.click('#answerform button.go'); await pg.wait_for_selector('text=Your fact check is in')
+    check('Supported' in await text() and 'Misleading' in await text(), T('student sees first and final'))
+    await pg.click('#view a.btn'); await pg.wait_for_selector('#view h1')
+    check('1 of 1' in await text('#view h1'), T('student sees anonymous class results'))
+    check('[data-do=csv]' and await pg.locator('[data-do=csv]').count() == 0, T('students get no downloads'))
+    check('Sam' not in await text(), T('student view hides names'))
+
+    # Instructor sees the response, closes and deletes the activity.
+    await sign_in(NEW)
+    await nav('results-' + code); await pg.wait_for_selector('[data-do=toggle]')
+    await pg.check('#names'); check('Sam' in await text(), T('instructor sees names'))
+    await pg.click('[data-do=toggle]'); await pg.wait_for_timeout(200); check('closed' in await toast(), T('close responses'))
+    await nav('classroom'); check(code in await text() and 'Closed' in await text(), T('activity listed as closed'))
+    await nav('results-' + code); await pg.wait_for_selector('[data-do=delact]')
+    await pg.click('[data-do=delact]'); await pg.wait_for_timeout(250)
+    gone = await pg.evaluate(f"[...window.__mock.db.keys()].filter(k => k.startsWith('activities/{code}')).length")
+    check(gone == 0, T('activity and responses deleted'))
+
+    # Moderator hides all samples site-wide.
+    await sign_out(); await sign_in(MOD)
+    await nav('review'); await pg.wait_for_selector('[data-do=samples]'); await pg.click('[data-do=samples]'); await pg.wait_for_timeout(150)
+    await nav('library'); n = await pg.locator('#grid .card').count(); check(n == 1, T(f'site-wide hide leaves only real entries ({n})'))
+    check(await pg.locator('#smp').count() == 0, T('reader toggle gone when samples hidden'))
+    for h in ['library', 'about', 'classroom', 'review', 'me']:
+        await nav(h); await pg.wait_for_timeout(100); await over(h)
+    await sign_out()
+
+asyncio.run(main())
+for n in notes: print(n)
+for f in fails: print(f)
+print('\n'.join('ERROR ' + e for e in errors))
+print(f'\n{len(notes)} passed, {len(fails)} failed, {len(errors)} page errors')
+sys.exit(1 if fails or errors else 0)
