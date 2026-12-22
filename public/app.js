@@ -239,7 +239,8 @@ views.person = uid => {
   const titleOf = c => { const e = S.entries.find(x => x.id === c.path.split('/')[1]); return e ? e.title : 'an ad'; };
   const waiting = Array.isArray(mine) ? mine.filter(e => e.status !== 'published') : [];
   const joined = new Date(p.joined || Date.now());
-  return `<div class="two"><div class="stick">${sb(p, 'Sample contributor')}<h1 style="margin-top:8px">${esc(p.name)}</h1>${p.bio ? `<p style="margin-top:12px">${esc(p.bio)}</p>` : ''}${isHttps(p.link) ? `<p><a href="${esc(p.link)}" rel="noopener nofollow ugc" target="_blank">${esc(p.link.replace(/^https:\/\//, ''))}</a></p>` : ''}
+  return `<div class="two"><div class="stick">${sb(p, 'Sample contributor')}<div class="who">${avatar(p, 88)}<h1>${esc(p.name)}</h1></div>
+  ${own && !p.gravatar ? `<p class="soft">Want a picture here? Set one up free at <a href="https://gravatar.com" rel="noopener">Gravatar</a> with the email you sign in with, then choose <b>Edit my profile</b> and turn it on.</p>` : ''}${p.bio ? `<p style="margin-top:12px">${esc(p.bio)}</p>` : ''}${isHttps(p.link) ? `<p><a href="${esc(p.link)}" rel="noopener nofollow ugc" target="_blank">${esc(p.link.replace(/^https:\/\//, ''))}</a></p>` : ''}
   <div class="big3"><div><b>${entries.length}</b>ads added</div><div><b>${entries.length + extra.length}</b>fact checks</div><div><b>${joined.toLocaleDateString('en-US', { month: 'short' })}</b>joined ${joined.getFullYear()}</div></div>
   <h3>Tags used most</h3><div class="tags">${Object.entries(tagN).sort((a, b) => b[1] - a[1]).map(([x, c]) => `<button data-do="ptag" data-v="${esc(x)}" aria-pressed="${f === x}">${esc(x)} ${c}</button>`).join('') || '<span class="soft">None yet</span>'}</div>
   ${own ? `<div class="row"><button data-do="editprofile">${S.editProfile ? 'Close' : 'Edit my profile'}</button><button data-do="signout">Sign out</button></div>${S.editProfile ? profileForm(p) : ''}` : ''}</div>
@@ -248,7 +249,14 @@ views.person = uid => {
     ? `<li>${pill(c.av)} <h3 style="margin:8px 0 2px">Fact check added to <a href="#ad-${esc(c.path.split('/')[1])}">${esc(titleOf(c))}</a></h3><small>Run ${ymd(c.ran)}. ${esc(line(c))}.</small></li>`
     : `<li>${sb(e)}${pill(verdictOf(e))} <h3 style="margin:8px 0 2px"><a href="#ad-${esc(e.id)}">${esc(e.title)}</a></h3><small>Published ${when(e.publishedAt)}. Last checked ${day(e.lastChecked)}.</small><br><small>${(e.tags || []).map(esc).join(', ')}</small></li>`).join('') || '<li>No published fact checks yet.</li>'}</ul></div></div>`;
 };
-const profileForm = p => `<form id="profile" class="note" style="margin-top:12px"><label class="field"><span>Name to show publicly</span><small>A pen name is fine.</small><input id="pf-name" required maxlength="60" value="${esc(p.name)}"></label><label class="field"><span>Short bio</span><textarea id="pf-bio" maxlength="600">${esc(p.bio)}</textarea></label><label class="field"><span>One website link</span><small>Optional. Must start with https://</small><input id="pf-link" type="url" maxlength="200" value="${esc(p.link)}" placeholder="https://"></label><button class="go">Save profile</button><p class="err" id="pf-err" aria-live="polite"></p></form>`;
+// A person's picture: their Gravatar if they turned it on, otherwise their first initial.
+// If Gravatar has no picture for them, the image removes itself and the initial shows.
+const avatar = (p, size) => `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px">${p.gravatar
+  ? `<img src="https://gravatar.com/avatar/${esc(p.gravatar)}?s=${size * 2}&d=404" alt="" width="${size}" height="${size}" onerror="this.remove()">` : ''}<span>${esc((p.name || '?').trim().charAt(0).toUpperCase())}</span></span>`;
+const profileForm = p => `<form id="profile" class="note" style="margin-top:12px"><label class="field"><span>Name to show publicly</span><small>A pen name is fine.</small><input id="pf-name" required maxlength="60" value="${esc(p.name)}"></label><label class="field"><span>Short bio</span><textarea id="pf-bio" maxlength="600">${esc(p.bio)}</textarea></label><label class="field"><span>One website link</span><small>Optional. Must start with https://</small><input id="pf-link" type="url" maxlength="200" value="${esc(p.link)}" placeholder="https://"></label>
+<label class="toggle"><input type="checkbox" id="pf-grav" ${p.gravatar ? 'checked' : ''}>Show my Gravatar picture</label>
+<p class="soft" style="margin-top:4px">Uses the picture linked to your sign-in email at <a href="https://gravatar.com" rel="noopener">gravatar.com</a>, where you can add or change it. SIFT This saves a scrambled code made from your email, not the email itself, though someone who already knows your email could match it to you.</p>
+<button class="go">Save profile</button><p class="err" id="pf-err" aria-live="polite"></p></form>`;
 
 views.me = () => { if (!S.user) return signInBox('Sign in with Google to see your profile.'); go('person-' + S.user.uid); return WAIT; };
 
@@ -710,8 +718,9 @@ const send = {
     const name = $('#pf-name').value.trim(), bio = $('#pf-bio').value.trim(), link = $('#pf-link').value.trim();
     if (!name) { $('#pf-err').textContent = 'Add a name to show.'; return; }
     if (link && !isHttps(link)) { $('#pf-err').textContent = 'The link must start with https://'; return; }
-    await D.saveProfile(S.user.uid, { name, bio, link });
-    S.prof = { ...S.prof, name, bio, link }; S.editProfile = false; forget('profile:' + S.user.uid); draw(); toast('Profile saved');
+    const gravatar = $('#pf-grav').checked && S.user.email ? await D.gravatarHash(S.user.email) : '';
+    await D.saveProfile(S.user.uid, { name, bio, link, gravatar });
+    S.prof = { ...S.prof, name, bio, link, gravatar }; S.editProfile = false; forget('profile:' + S.user.uid); draw(); toast('Profile saved');
   }),
   comment: f => busy(f, async () => {
     await D.addComment(f.dataset.id, S.user.uid, { name: $('#cm-name').value.trim(), text: $('#cm-text').value.trim() });

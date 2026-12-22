@@ -34,13 +34,15 @@ service cloud.firestore {
       allow update, delete: if isMod();
     }
 
-    // Public profile: name, bio and one link. Never an email address.
+    // Public profile: name, bio, one link and, if the person opts in, the Gravatar
+    // hash of their email (a SHA-256 code, never the email itself).
     match /profiles/{uid} {
       allow read: if true;
       allow create, update: if isMod() || (signedIn() && me() == uid
-        && data().keys().hasOnly(['name', 'bio', 'link', 'joined'])
+        && data().keys().hasOnly(['name', 'bio', 'link', 'gravatar', 'joined'])
         && reqStr(data().name, 60) && str(data().get('bio', ''), 600)
         && httpsOrEmpty(data().get('link', ''))
+        && data().get('gravatar', '').matches('^([0-9a-f]{64})?$')
         && (resource == null ? data().joined == request.time : data().joined == resource.data.joined));
       allow delete: if isMod();
     }

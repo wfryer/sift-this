@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SIFT This</title>
-<meta name="sift-updated" content="2026-12-22T11:28:00Z">
+<meta name="sift-updated" content="2026-12-22T11:36:00Z">
 <meta name="apple-mobile-web-app-title" content="SIFT This">
 <link rel="apple-touch-icon" href="rosie-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="rosie-192.png">
@@ -18,22 +18,22 @@
      version number (run: node tools/stamp.mjs) so visitors fetch fresh copies. -->
 <script type="importmap">
 { "imports": {
-  "./app.js": "./app.js?v=202612221128",
-  "./data.js": "./data.js?v=202612221128",
-  "./lists.js": "./lists.js?v=202612221128",
-  "./jpeg.js": "./jpeg.js?v=202612221128",
-  "./config.js": "./config.js?v=202612221128",
-  "./rosie.js": "./rosie.js?v=202612221128",
-  "./samples.js": "./samples.js?v=202612221128"
+  "./app.js": "./app.js?v=202612221136",
+  "./data.js": "./data.js?v=202612221136",
+  "./lists.js": "./lists.js?v=202612221136",
+  "./jpeg.js": "./jpeg.js?v=202612221136",
+  "./config.js": "./config.js?v=202612221136",
+  "./rosie.js": "./rosie.js?v=202612221136",
+  "./samples.js": "./samples.js?v=202612221136"
 } }
 </script>
 <!-- Start every code file downloading at once instead of one after another. -->
-<link rel="modulepreload" href="app.js?v=202612221128">
-<link rel="modulepreload" href="data.js?v=202612221128">
-<link rel="modulepreload" href="lists.js?v=202612221128">
-<link rel="modulepreload" href="jpeg.js?v=202612221128">
-<link rel="modulepreload" href="rosie.js?v=202612221128">
-<link rel="modulepreload" href="config.js?v=202612221128">
+<link rel="modulepreload" href="app.js?v=202612221136">
+<link rel="modulepreload" href="data.js?v=202612221136">
+<link rel="modulepreload" href="lists.js?v=202612221136">
+<link rel="modulepreload" href="jpeg.js?v=202612221136">
+<link rel="modulepreload" href="rosie.js?v=202612221136">
+<link rel="modulepreload" href="config.js?v=202612221136">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js">
@@ -133,6 +133,9 @@ details.more summary{cursor:pointer;font-weight:700;padding:4px 0}details.more[o
 #draft-msg .ok,#draft-msg .wait{display:flex;align-items:center;gap:10px}#draft-msg .ok{background:#e9f7f0;border-radius:12px;padding:10px 12px;margin-top:10px}
 .cols2{display:grid;gap:0 28px}@media(min-width:760px){.cols2{grid-template-columns:1fr 1fr}}
 .reportad{margin-top:14px;font-size:15px}
+.who{display:flex;align-items:center;gap:14px;margin-top:8px}.who h1{margin:0}
+.avatar{position:relative;flex:none;display:inline-grid;place-items:center;border-radius:50%;overflow:hidden;background:var(--pale);color:var(--brand);font-weight:800}
+.avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </style>
 </head>
 <body>
@@ -158,6 +161,6 @@ details.more summary{cursor:pointer;font-weight:700;padding:4px 0}details.more[o
 <p><a href="#feedback">Send feedback</a>. Open source on <a href="https://github.com/wfryer/sift-this">GitHub</a>. Entries marked Sample are invented. AI drafts can be wrong, so a person confirms every verdict.</p>
 </div></footer>
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<script type="module" src="app.js?v=202612221128"></script>
+<script type="module" src="app.js?v=202612221136"></script>
 </body>
 </html>

@@ -77,8 +77,14 @@ export async function getProfile(uid) {
   const s = await F.getDoc(ref(`profiles/${uid}`));
   return s.exists() ? plain(s) : null;
 }
-export function saveProfile(uid, { name, bio, link }) {
-  return F.updateDoc(ref(`profiles/${uid}`), { name, bio, link });
+export function saveProfile(uid, { name, bio, link, gravatar = '' }) {
+  return F.updateDoc(ref(`profiles/${uid}`), { name, bio, link, gravatar });
+}
+
+// Gravatar identifies a picture by the SHA-256 hash of the trimmed, lowercased email.
+export async function gravatarHash(email) {
+  const bytes = new TextEncoder().encode(String(email || '').trim().toLowerCase());
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 export async function getConfig() {

@@ -47,6 +47,7 @@ async def route(r):
             return await r.fulfill(body=f.read_bytes(), content_type=ct)
         return await r.fulfill(status=404, body=b'not found')
     if 'fonts.googleapis.com' in url or 'fonts.gstatic.com' in url: return await r.fulfill(body=b'', content_type='text/css')
+    if 'gravatar.com' in url: return await r.fulfill(body=base64.b64decode('R0lGODlhAQABAAAAACw='), content_type='image/gif')
     if 'i.ytimg.com' in url: return await r.fulfill(body=base64.b64decode('R0lGODlhAQABAAAAACw='), content_type='image/gif')
     if 'youtube-nocookie.com' in url: return await r.fulfill(body=b'<p>video</p>', content_type='text/html')
     return await r.abort()
@@ -301,7 +302,12 @@ async def run(pg, L, photo):
     await nav('me'); await pg.wait_for_selector('[data-do=editprofile]')
     await pg.click('[data-do=editprofile]'); await pg.fill('#pf-link', 'http://not-secure.example'); await pg.click('#profile button')
     check('https' in await text('#pf-err'), T('profile link must be https'))
-    await pg.fill('#pf-link', 'https://example.com/nia'); await pg.fill('#pf-bio', 'Adult learner.'); await pg.click('#profile button'); await pg.wait_for_timeout(150)
+    check('Gravatar' in await text(), T('profile offers Gravatar'))
+    await pg.fill('#pf-link', 'https://example.com/nia'); await pg.fill('#pf-bio', 'Adult learner.'); await pg.check('#pf-grav'); await pg.click('#profile button'); await pg.wait_for_timeout(250)
+    g = await pg.evaluate("window.__mock.db.get('profiles/u-new').gravatar")
+    import hashlib
+    check(g == hashlib.sha256(b'new@example.com').hexdigest(), T('Gravatar hash saved, not the email'))
+    check(await pg.locator('.avatar').count() >= 1, T('profile shows an avatar'))
     check('Adult learner.' in await text(), T('profile saved'))
     check('Test Ad Claim Check' in await text(), T('profile lists published work')); await shot('profile')
 

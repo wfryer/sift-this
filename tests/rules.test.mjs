@@ -229,3 +229,9 @@ test('access requests may include intent and school; activities may include a cl
   await assertSucceeds(updateDoc(doc(db('cara'), 'activities/COMM1011'), { className: 'COMM 101, Section 2' }));
   await assertFails(setDoc(doc(db('cara'), 'activities/COMM1012'), { ...act, className: 'x'.repeat(81) }));
 });
+
+test('profiles may hold a Gravatar hash, never anything else in that field', async () => {
+  const f = db('cara');
+  await assertSucceeds(updateDoc(doc(f, 'profiles/cara'), { gravatar: 'a'.repeat(64) }));
+  await assertFails(updateDoc(doc(f, 'profiles/cara'), { gravatar: 'cara@example.com' }));
+});
