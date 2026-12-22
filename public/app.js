@@ -127,9 +127,9 @@ const card = e => `<a class="card" href="#ad-${esc(e.id)}"><img src="${esc(imgOf
 function gridHtml() {
   const f = found();
   if (f.length) return f.map(card).join('');
-  if (!S.entries.length) return '<p>No fact checks are published yet. <a href="#submit">Add the first one</a>.</p>';
-  if (!S.entries.some(e => !e.sample) && !showSamples()) return '<p>No real fact checks are published yet, and sample entries are hidden.</p>';
-  return '<p>No ads match. Try fewer words or clear a filter.</p>';
+  if (!S.entries.length) return '<p class="wide">No fact checks are published yet. <a href="#submit">Add the first one</a>.</p>';
+  if (!S.entries.some(e => !e.sample) && !showSamples()) return '<p class="wide">No real fact checks are published yet, and sample entries are hidden.</p>';
+  return '<p class="wide">No ads match. Try fewer words or clear a filter.</p>';
 }
 
 views.library = () => {
