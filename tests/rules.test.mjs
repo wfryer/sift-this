@@ -242,7 +242,7 @@ test('profiles may hold a Gravatar hash, never anything else in that field', asy
   await assertFails(updateDoc(doc(f, 'profiles/cara'), { gravatar: 'cara@example.com' }));
 });
 
-test('screenshots must be the contributor's own uploads to this project', async () => {
+test('screenshots must be uploads in the contributor\'s own folder', async () => {
   const f = db('cara');
   await assertSucceeds(setDoc(doc(f, 'entries/img1'), entry({ images: [img('cara'), img('cara', 'img-def456.jpg')] })));
   await assertFails(setDoc(doc(f, 'entries/img2'), entry({ images: [{ url: 'https://example.com/a.jpg', alt: 'An ad' }] })));
