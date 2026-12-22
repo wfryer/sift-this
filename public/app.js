@@ -652,12 +652,14 @@ const act = {
       let n = 0, alts = 0;
       f.imgs.forEach((m, k) => { if (!m.src) return; const a = d.alts && d.alts[n++]; if (a && (!m.alt || f.ai['alt' + k])) { m.alt = a; f.ai['alt' + k] = true; alts++; } else if (a) kept.push('ALT text ' + (k + 1)); });
       if (alts) filled.push(alts === 1 ? 'ALT text' : 'ALT text for ' + alts + ' screenshots');
+      const noAlt = f.imgs.map((m, k) => (m.alt || '').trim() ? 0 : k + 1).filter(Boolean);
+      const altNote = noAlt.length ? ` <b>Please write the ALT text for screenshot ${noAlt.join(' and ')} yourself.</b> ${f.imgs.some(m => !m.src) ? 'The AI only sees screenshots added during this visit.' : 'The AI could not describe it this time.'}` : '';
       f.drafted = true; S.ui.mores.tags = S.ui.mores.tags || filled.includes('tags');
-      say(`<p class="ok">${rosie('happy', 34)} <span><b>Draft ready.</b> ${filled.length ? 'The AI filled: ' + filled.join(', ') + '.' : 'The AI had nothing new to add.'}${kept.length ? ' It kept what you wrote in: ' + kept.join(', ') + '.' : ''} Fields it filled are marked <em class="aitag">Drafted by AI</em>. Check each one.</span></p>`);
+      say(`<p class="ok">${rosie('happy', 34)} <span><b>Draft ready.</b> ${filled.length ? 'The AI filled: ' + filled.join(', ') + '.' : 'The AI had nothing new to add.'}${kept.length ? ' It kept what you wrote in: ' + kept.join(', ') + '.' : ''} Fields it filled are marked <em class="aitag">Drafted by AI</em>. Check each one.${altNote}</span></p>`);
       draw();
     } catch (e) {
       f.drafted = true;
-      say(`<p class="err">The AI draft did not work this time (${esc(D.explain(e))}). You can fill in these fields yourself, or try again in a minute.</p>`);
+      say(`<p class="err">${esc(D.explain(e))} You can fill in these fields yourself, or press the button to try again in a minute.</p>`);
       draw();
     }
     $('#draft').scrollIntoView({ block: 'start' });

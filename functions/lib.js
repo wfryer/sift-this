@@ -82,6 +82,25 @@ function sanitizeDraft(raw, imageCount) {
   };
 }
 
+// Sort an AI error into a kind, without logging any ad content.
+// busy: overloaded or rate limited, worth retrying. image: a screenshot was
+// refused, so retry without screenshots. incomplete: the answer was not valid JSON.
+function draftErrorInfo(e) {
+  const status = Number(e && (e.status || e.code)) || 0;
+  const text = String((e && e.message) || e || '').slice(0, 300);
+  let kind = 'other';
+  if (e && e.name === 'SyntaxError') kind = 'incomplete';
+  else if ([429, 500, 502, 503, 504].includes(status) || /RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded|DEADLINE|timed? ?out|ECONNRESET|fetch failed/i.test(text)) kind = 'busy';
+  else if (status === 400 && /image|inline|mime|media/i.test(text)) kind = 'image';
+  const say = {
+    busy: 'Gemini is busy right now, so the AI draft did not work.',
+    image: 'Gemini could not read the screenshots, so the AI draft did not work.',
+    incomplete: 'Gemini sent back an incomplete answer, so the AI draft did not work.',
+    other: 'The AI draft did not work this time.'
+  }[kind];
+  return { status, kind, text, say };
+}
+
 // Base64 JPEG strings sent for drafting: at most 3, each under ~450 KB.
 function cleanImages(images) {
   if (!Array.isArray(images)) return [];
@@ -181,4 +200,4 @@ function isJpeg(buf) {
   return !!buf && buf.length > 3 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF;
 }
 
-module.exports = { clean, isHttps, isDate, normalizeCode, DRAFT_SCHEMA, buildPrompt, sanitizeDraft, cleanImages, cleanSetup, cleanResponse, classResults, jpegHasApp1, stripApp1, isJpeg };
+module.exports = { clean, isHttps, isDate, normalizeCode, DRAFT_SCHEMA, buildPrompt, sanitizeDraft, draftErrorInfo, cleanImages, cleanSetup, cleanResponse, classResults, jpegHasApp1, stripApp1, isJpeg };

@@ -40,7 +40,7 @@ const all = async q => (await F.getDocs(q)).docs.map(plain);
 const col = p => F.collection(db, p);
 const ref = p => F.doc(db, p);
 const now = () => F.serverTimestamp();
-const call = async (name, data) => { const { FN, fns } = await functions(); return (await FN.httpsCallable(fns, name)(data)).data; };
+const call = async (name, data, opts) => { const { FN, fns } = await functions(); return (await FN.httpsCallable(fns, name, opts)(data)).data; };
 
 // Turn Firebase errors into plain sentences for the page.
 export function explain(e) {
@@ -195,7 +195,8 @@ export function addCheck(entryId, check) {
   return F.addDoc(col(`entries/${entryId}/checks`), { ...check, status: 'pending', createdAt: now() });
 }
 
-export function draftEntry(payload) { return call('draftEntry', payload); }
+// Drafts can take a while, and the server tries twice, so wait up to 2.5 minutes.
+export function draftEntry(payload) { return call('draftEntry', payload, { timeout: 150000 }); }
 
 // ---------- moderating ----------
 

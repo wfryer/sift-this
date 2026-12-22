@@ -33,7 +33,7 @@ async function roleOf(uid) {
   return snap.exists ? snap.get('role') : null;
 }
 
-exports.draftEntry = onCall({ secrets: [GEMINI_API_KEY], timeoutSeconds: 90, memory: '512MiB' }, async (req) => {
+exports.draftEntry = onCall({ secrets: [GEMINI_API_KEY], timeoutSeconds: 150, memory: '512MiB' }, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   const role = await roleOf(req.auth.uid);
   if (!['contributor', 'moderator'].includes(role)) throw new HttpsError('permission-denied', 'Only approved contributors can use AI drafts.');
@@ -41,23 +41,40 @@ exports.draftEntry = onCall({ secrets: [GEMINI_API_KEY], timeoutSeconds: 90, mem
   const text = lib.clean(d.text, 60000);
   if (text.length < 60) throw new HttpsError('invalid-argument', 'Paste the full fact check first.');
   const images = lib.cleanImages(d.images);
-  const prompt = lib.buildPrompt({ text, advertiser: d.advertiser, platform: d.platform, imageCount: images.length });
-  try {
-    const { GoogleGenAI } = require('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY.value() });
+  const sizes = { chars: text.length, images: images.length, imageKb: images.map(s => Math.round(s.length * 0.75 / 1024)) };
+  const { GoogleGenAI } = require('@google/genai');
+  const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY.value() });
+  const attempt = async imgs => {
+    const prompt = lib.buildPrompt({ text, advertiser: d.advertiser, platform: d.platform, imageCount: imgs.length });
     const res = await ai.models.generateContent({
       model: MODEL,
-      contents: [{ role: 'user', parts: [{ text: prompt.user }, ...images.map(data => ({ inlineData: { mimeType: 'image/jpeg', data } }))] }],
+      contents: [{ role: 'user', parts: [{ text: prompt.user }, ...imgs.map(data => ({ inlineData: { mimeType: 'image/jpeg', data } }))] }],
       config: { systemInstruction: prompt.system, responseMimeType: 'application/json', responseJsonSchema: lib.DRAFT_SCHEMA, temperature: 0.3 }
     });
-    const draft = lib.sanitizeDraft(JSON.parse(res.text || '{}'), images.length);
-    // A short success note (no content) so the logs show the AI is working.
-    logger.info('Draft made', { model: MODEL, images: images.length, chars: text.length, filled: Object.keys(draft).filter(k => draft[k] && draft[k].length !== 0) });
-    return draft;
+    return lib.sanitizeDraft(JSON.parse(res.text || '{}'), imgs.length);
+  };
+  // Logs hold counts, sizes and error text only, never the ad or the fact check.
+  let used = images, draft, info;
+  try {
+    draft = await attempt(used);
   } catch (e) {
-    logger.error('draftEntry failed', { model: MODEL, message: e && e.message });
-    throw new HttpsError('unavailable', 'The AI draft did not work this time. You can fill in these fields yourself.');
+    info = lib.draftErrorInfo(e);
+    logger.warn('draftEntry retrying', { model: MODEL, kind: info.kind, status: info.status, error: info.text, ...sizes });
+    if (info.kind === 'image') used = [];
+    else await new Promise(ok => setTimeout(ok, 2000));
+    try {
+      draft = await attempt(used);
+    } catch (e2) {
+      info = lib.draftErrorInfo(e2);
+      logger.error('draftEntry failed', { model: MODEL, kind: info.kind, status: info.status, error: info.text, ...sizes });
+      throw new HttpsError('unavailable', info.say);
+    }
   }
+  logger.info('Draft made', { model: MODEL, retried: !!info, withImages: used.length, alts: draft.alts.filter(Boolean).length, ...sizes,
+    filled: Object.keys(draft).filter(k => draft[k] && draft[k].length !== 0 && k !== 'alts') });
+  // If the screenshots had to be left out, send back blank ALT text for each one.
+  if (used.length < images.length) draft.alts = images.map(() => '');
+  return draft;
 });
 
 async function activityOr404(code) {

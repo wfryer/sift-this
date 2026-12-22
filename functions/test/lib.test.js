@@ -109,3 +109,13 @@ test('stripApp1 removes EXIF and XMP blocks and keeps the image', async () => {
   const web = await import('../../public/jpeg.js');
   assert.deepEqual([...web.stripApp1(new Uint8Array(jpg))], [...out]);
 });
+
+test('AI errors are sorted into kinds with a plain message', () => {
+  const busy = lib.draftErrorInfo(Object.assign(new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}'), { status: 503 }));
+  assert.strictEqual(busy.kind, 'busy'); assert.match(busy.say, /busy/);
+  assert.strictEqual(lib.draftErrorInfo(Object.assign(new Error('Unable to process input image'), { status: 400 })).kind, 'image');
+  let parse; try { JSON.parse('{"title": "cut off'); } catch (e) { parse = e; }
+  assert.strictEqual(lib.draftErrorInfo(parse).kind, 'incomplete');
+  const other = lib.draftErrorInfo(Object.assign(new Error('API key not valid'), { status: 400 }));
+  assert.strictEqual(other.kind, 'other'); assert.strictEqual(other.say, 'The AI draft did not work this time.');
+});
