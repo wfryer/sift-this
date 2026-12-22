@@ -1,6 +1,6 @@
 # Setting up SIFT This version 2
 
-These steps connect the new site to the existing Firebase project **sift-this** (project ID `sift-this-486303`) and put it on siftthis.wesfryer.com. Do them one at a time, and check each result before going on.
+These steps connect the new site to the existing Firebase project **sift-this** (project ID `sift-this`) and put it on siftthis.wesfryer.com. Do them one at a time, and check each result before going on.
 
 Never paste a password, API key or secret into a chat or a GitHub file. When a command asks for a secret, type or paste it into the terminal only.
 
@@ -28,7 +28,7 @@ Never paste a password, API key or secret into a chat or a GitHub file. When a c
 
 1. In the Firebase console, open **Build**, then **Storage**, then **Get started**.
 2. Choose **production mode** (the project's own rules replace the defaults in Step 10).
-3. For the location, choose **us-central1**. Buckets in us-central1, us-east1 or us-west1 get the no-cost allowance of 5 GB stored and 100 GB downloaded each month.
+3. For the location, choose the **No cost location** option and change it to **US-CENTRAL1**, the same region as the server code. No-cost buckets get 5 GB stored and 100 GB downloaded each month.
 
 ## Part 2: Deploy from your laptop (in Terminal)
 
@@ -68,7 +68,7 @@ If you already have a copy of the repository, run `git fetch` and `git switch v2
 **What it does:** tells the Firebase tools which project to deploy to, so nothing goes to the wrong place.
 
 ```
-firebase use sift-this-486303
+firebase use sift-this
 ```
 
 ### Step 8: Install the server packages
