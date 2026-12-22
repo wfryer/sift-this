@@ -53,7 +53,7 @@ service cloud.firestore {
     // ---------- entries ----------
 
     function entryFields() {
-      return ['title', 'sub', 'sum', 'v', 'cat', 'tags', 'suit', 'adv', 'plat', 'seen', 'where',
+      return ['title', 'sub', 'sum', 'v', 'cat', 'tags', 'suit', 'adv', 'plat', 'seen', 'where', 'adUrl',
               'images', 'refl', 'text', 'byUid', 'byName', 'status', 'createdAt', 'updatedAt'];
     }
     // extra: keys allowed beyond the contributor's own fields, such as a moderator's note on a returned entry.
@@ -62,7 +62,7 @@ service cloud.firestore {
         && reqStr(data().title, 80) && str(data().sub, 140) && reqStr(data().sum, 2000)
         && verdict(data().v) && reqStr(data().cat, 40) && data().tags is list && data().tags.size() <= 6
         && reqStr(data().suit, 20) && reqStr(data().adv, 120) && reqStr(data().plat, 40)
-        && reqStr(data().seen, 10) && str(data().where, 200)
+        && reqStr(data().seen, 10) && str(data().where, 200) && httpsOrEmpty(data().get('adUrl', ''))
         && data().images is list && data().images.size() >= 1 && data().images.size() <= 3
         && data().images[0].url is string
         && reqStr(data().refl, 3000) && str(data().text, 60000)

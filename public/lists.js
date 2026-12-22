@@ -10,7 +10,7 @@ export const VERDICTS = {
 export const VK = Object.keys(VERDICTS);
 
 export const PLATFORMS = ['YouTube', 'Facebook', 'Instagram', 'TikTok', 'News website', 'Search results', 'Other'];
-export const CATEGORIES = ['Home and energy', 'Health and beauty', 'Money and benefits', 'Shopping and sales', 'Learning and jobs', 'Community', 'Other'];
+export const CATEGORIES = ['Home and energy', 'Health and beauty', 'Money and benefits', 'Shopping and sales', 'Learning and jobs', 'Community', 'Government and public agencies', 'Politics and social issues', 'Other'];
 export const SUITS = ['Middle school', 'High school', 'College', 'Adult'];
 export const TAGS = ['countdown timer', 'no evidence shown', 'before and after', 'unclear seller', 'too good to be true', 'government look-alike', 'subscription trap', 'fake reviews', 'celebrity endorsement', 'verified offer'];
 

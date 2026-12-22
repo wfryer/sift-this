@@ -26,7 +26,7 @@ function checkRules(path, data, prev) {
   // A few of the real rules, enough to catch wrong field names.
   const parts = path.split('/');
   if (parts[0] === 'entries' && parts.length === 2 && data && !isModUser()) {
-    const allowed = ['title', 'sub', 'sum', 'v', 'cat', 'tags', 'suit', 'adv', 'plat', 'seen', 'where', 'images', 'refl', 'text', 'byUid', 'byName', 'status', 'createdAt', 'updatedAt'].concat(prev ? ['note'] : []);
+    const allowed = ['title', 'sub', 'sum', 'v', 'cat', 'tags', 'suit', 'adv', 'plat', 'seen', 'where', 'adUrl', 'images', 'refl', 'text', 'byUid', 'byName', 'status', 'createdAt', 'updatedAt'].concat(prev ? ['note'] : []);
     const extra = Object.keys(data).filter(k => !allowed.includes(k));
     if (extra.length) deny('entry has extra fields ' + extra.join());
     if (data.status !== 'pending') deny('contributors can only save pending entries');

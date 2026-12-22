@@ -213,3 +213,9 @@ test('site feedback: signed-in people send it, only moderators read it', async (
   await assertFails(getDoc(doc(db('dev'), r.path)));
   await assertSucceeds(getDoc(doc(db('mod'), r.path)));
 });
+
+test('entries: a link to the original ad must be https', async () => {
+  const f = db('cara');
+  await assertSucceeds(setDoc(doc(f, 'entries/withad'), entry({ adUrl: 'https://x.com/DHSgov/status/1' })));
+  await assertFails(setDoc(doc(f, 'entries/badad'), entry({ adUrl: 'javascript:alert(1)' })));
+});

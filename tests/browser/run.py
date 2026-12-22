@@ -190,6 +190,7 @@ async def run(pg, L, photo):
     await pg.click('[data-do=coverdone]'); check(await pg.locator('[data-do=uncover]').count() == 1, T('cover names or faces'))
     check(len(await pg.input_value('#f-seen')) == 10, T('date seen defaults to today'))
     await pg.select_option('#f-plat', 'Facebook'); await pg.fill('#f-seen', '2026-12-18')
+    await pg.fill('#f-adUrl', 'https://www.facebook.com/ads/library/?id=123')
     await pg.click('[data-do=draft]'); check('Paste the full fact check' in await text('#draft-msg'), T('draft needs pasted text'))
     check(not await pg.is_visible('#c0-eff'), T('AI setup details start folded away'))
     await pg.select_option('#c0-plat', 'Claude'); await pg.fill('#c0-url', 'https://claude.ai/share/test-123')
@@ -258,6 +259,7 @@ async def run(pg, L, photo):
     check('no evidence for its main claim' in await text('#hero'), T('hero prefers a real entry'))
     await nav('ad-' + eid); await pg.wait_for_selector('[data-do=open]')
     await pg.click('[data-do=open]'); check('Cross-checked' in await text(), T('cross-checked badge'))
+    check('View it on facebook.com' in await text(), T('original ad link on the ad page'))
     check('Waiting for review' not in await text(), T('published checks show as published'))
 
     # Contributor adds a check to a sample ad and starts a class activity.

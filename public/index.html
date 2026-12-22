@@ -14,22 +14,22 @@
      version number (run: node tools/stamp.mjs) so visitors fetch fresh copies. -->
 <script type="importmap">
 { "imports": {
-  "./app.js": "./app.js?v=202612221052",
-  "./data.js": "./data.js?v=202612221052",
-  "./lists.js": "./lists.js?v=202612221052",
-  "./jpeg.js": "./jpeg.js?v=202612221052",
-  "./config.js": "./config.js?v=202612221052",
-  "./rosie.js": "./rosie.js?v=202612221052",
-  "./samples.js": "./samples.js?v=202612221052"
+  "./app.js": "./app.js?v=202612221109",
+  "./data.js": "./data.js?v=202612221109",
+  "./lists.js": "./lists.js?v=202612221109",
+  "./jpeg.js": "./jpeg.js?v=202612221109",
+  "./config.js": "./config.js?v=202612221109",
+  "./rosie.js": "./rosie.js?v=202612221109",
+  "./samples.js": "./samples.js?v=202612221109"
 } }
 </script>
 <!-- Start every code file downloading at once instead of one after another. -->
-<link rel="modulepreload" href="app.js?v=202612221052">
-<link rel="modulepreload" href="data.js?v=202612221052">
-<link rel="modulepreload" href="lists.js?v=202612221052">
-<link rel="modulepreload" href="jpeg.js?v=202612221052">
-<link rel="modulepreload" href="rosie.js?v=202612221052">
-<link rel="modulepreload" href="config.js?v=202612221052">
+<link rel="modulepreload" href="app.js?v=202612221109">
+<link rel="modulepreload" href="data.js?v=202612221109">
+<link rel="modulepreload" href="lists.js?v=202612221109">
+<link rel="modulepreload" href="jpeg.js?v=202612221109">
+<link rel="modulepreload" href="rosie.js?v=202612221109">
+<link rel="modulepreload" href="config.js?v=202612221109">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js">
@@ -100,7 +100,8 @@ dl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:8px 14px
 @media(min-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 28px}.card{display:block}.card img{width:100%;aspect-ratio:1}.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:start}.stick{position:sticky;top:20px}.cols{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.pres{grid-template-columns:minmax(0,4fr) minmax(0,6fr)}}
 
 /* Wordmark: SIFT in yellow on blue, highlighted on white. Rosie the mascot. */
-.sift{color:var(--mark)}.hl{background:var(--mark);color:var(--ink);padding:0 .14em;border-radius:.18em}
+.sift{color:var(--mark)}.wm{background:var(--brand);color:#fff;padding:0 .18em;border-radius:.18em;white-space:nowrap}.wm .sift{color:var(--mark)}
+.hl{background:var(--mark);color:var(--ink);padding:0 .14em;border-radius:.18em}
 #top b a{display:inline-flex;align-items:center;gap:8px}#logo-rosie{display:inline-flex;width:34px;height:31px}
 .rosie{flex:none;overflow:visible}
 #hero .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:clamp(26px,3.4vw,36px);letter-spacing:-.02em;margin:6px 0 4px}
@@ -146,11 +147,11 @@ details.more summary{cursor:pointer;font-weight:700;padding:4px 0}details.more[o
 </main>
 
 <footer id="foot"><div class="wrap">
-<p><b><span class="sift">SIFT</span> This</b> was created by Wes Fryer and grew out of his <a href="https://medialiteracy.wesfryer.com/concw">Conspiracies and Culture Wars</a> inquiry project.</p>
-<p>More from Wes: <a href="https://medialiteracy.wesfryer.com">Media Literacy Resources</a> and <a href="https://ai.wesfryer.com">Learning AI with Wes Fryer</a>.</p>
+<p><b><span class="sift">SIFT</span> This</b> was created by <a href="https://wesfryer.com">Wes Fryer</a> and grew out of his <a href="https://medialiteracy.wesfryer.com/concw">Conspiracies and Culture Wars</a> inquiry project.</p>
+<p>More from <a href="https://wesfryer.com">Wes</a>: <a href="https://medialiteracy.wesfryer.com">Media Literacy Resources</a> and <a href="https://ai.wesfryer.com">Learning AI with Wes Fryer</a>.</p>
 <p><a href="#feedback">Send feedback</a>. Open source on <a href="https://github.com/wfryer/sift-this">GitHub</a>. Entries marked Sample are invented. AI drafts can be wrong, so a person confirms every verdict.</p>
 </div></footer>
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<script type="module" src="app.js?v=202612221052"></script>
+<script type="module" src="app.js?v=202612221109"></script>
 </body>
 </html>
