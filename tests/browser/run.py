@@ -92,6 +92,7 @@ async def run(pg, L, photo):
     for h in ['about', 'classroom', 'submit']:
         await nav(h); await over(h)
     check('Sign in with Google' in await text(), T('submit asks visitors to sign in'))
+    await nav('about'); await shot('about'); await nav('library'); await shot('empty')
     await nav('review'); check('not available' in await text(), T('visitors cannot open review'))
 
     # Moderator loads the sample entries.
@@ -100,7 +101,7 @@ async def run(pg, L, photo):
     await nav('review'); await pg.wait_for_selector('[data-do=seed]')
     await pg.click('[data-do=seed]'); await pg.wait_for_selector('[data-do=samples]')
     check('Sample entries loaded' in await toast(), T('samples load'))
-    await nav('library')
+    await nav('library'); await pg.wait_for_timeout(200); await shot('home')
     n = await pg.locator('#grid .card').count(); check(n == 6, T(f'library shows 6 sample cards ({n})'))
     check(await pg.locator('#grid .smp').count() == 6, T('every sample card is labeled Sample'))
     check(await pg.is_visible('#hero [data-do=judge]'), T('hero asks the reader to judge'))
@@ -127,7 +128,7 @@ async def run(pg, L, photo):
     await pg.click('[data-do=vote][data-v="1"]'); await pg.wait_for_timeout(150)
     check(await pg.get_attribute('[data-do=vote][data-v="1"]', 'aria-pressed') == 'true', T('vote helpful'))
     await pg.click('[data-do=report]'); await pg.fill('#rp-text', 'The countdown claim needs a recheck.'); await pg.click('#report button')
-    await pg.wait_for_timeout(150); check('Report sent' in await toast(), T('report sent'))
+    await pg.wait_for_timeout(150); check('Feedback sent' in await toast(), T('entry feedback sent'))
     await pg.fill('#cm-text', 'Useful example for my class.'); await pg.click('#comment button'); await pg.wait_for_timeout(150)
     check('moderator will read' in await toast(), T('comment sent for review'))
 
@@ -181,28 +182,34 @@ async def run(pg, L, photo):
     box = await pg.locator('#cv').bounding_box()
     await pg.mouse.move(box['x'] + 10, box['y'] + 10); await pg.mouse.down(); await pg.mouse.move(box['x'] + 120, box['y'] + 60); await pg.mouse.up()
     await pg.click('[data-do=coverdone]'); check(await pg.locator('[data-do=uncover]').count() == 1, T('cover names or faces'))
-    await pg.fill('#f-adv', 'BrightSave Energy'); await pg.select_option('#f-plat', 'Facebook'); await pg.fill('#f-seen', '2026-12-18')
+    check(len(await pg.input_value('#f-seen')) == 10, T('date seen defaults to today'))
+    await pg.select_option('#f-plat', 'Facebook'); await pg.fill('#f-seen', '2026-12-18')
     await pg.click('[data-do=draft]'); check('Paste the full fact check' in await text('#draft-msg'), T('draft needs pasted text'))
-    for k, v in {'plat': 'Claude', 'eff': 'Thinking or extended', 'acct': 'Personal, paid', 'web': 'On', 'prompt': 'SIFT or Deep Background prompt', 'av': 'misleading'}.items():
+    check(not await pg.is_visible('#c0-eff'), T('AI setup details start folded away'))
+    await pg.select_option('#c0-plat', 'Claude'); await pg.fill('#c0-url', 'https://claude.ai/share/test-123')
+    await pg.click('details[data-more=c0] summary')
+    for k, v in {'eff': 'Thinking or extended', 'acct': 'Personal, paid', 'web': 'On', 'prompt': 'SIFT or Deep Background prompt', 'av': 'misleading'}.items():
         await pg.select_option(f'#c0-{k}', v)
-    await pg.fill('#c0-model', 'Opus 5.5'); await pg.fill('#c0-ran', '2026-12-18'); await pg.fill('#c0-url', 'https://claude.ai/share/test-123')
+    await pg.fill('#c0-model', 'Opus 5.5'); await pg.fill('#c0-ran', '2026-12-18')
     await pg.fill('#f-text', 'The ad claims a 90 percent bill reduction. No test results are shown and the seller has no address. ' * 3)
     await pg.fill('#f-refl', 'I saw this on Facebook while reading about winter heating costs. Now I feel more skeptical.')
     await pg.click('[data-do=draft]'); await pg.wait_for_selector('#draft:not([hidden])')
     check(await pg.input_value('#f-title') == 'Test Ad Claim Check', T('AI draft fills title'))
+    check(await pg.input_value('#f-adv') == 'Drafted Advertiser Inc', T('AI draft fills the advertiser'))
+    check(await pg.is_visible('#c0-eff'), T('opened AI details stay open after redraw'))
+    await pg.fill('#f-adv', 'BrightSave Energy')
     check('Drafted ALT text' in await pg.input_value('#f-alt0'), T('AI draft fills ALT text'))
     sent = await pg.evaluate("window.__mock.lastDraft.images.length"); check(sent == 1, T('draft received the screenshot'))
     await pg.click('[data-do=second]'); await pg.select_option('#c1-plat', 'Claude')
-    for k, v in {'eff': 'Fast or standard', 'acct': 'School or work managed', 'web': 'Off', 'prompt': 'My own question', 'av': 'unproven'}.items():
-        await pg.select_option(f'#c1-{k}', v)
-    await pg.fill('#c1-model', 'Not shown'); await pg.fill('#c1-ran', '2026-12-19')
     await pg.click('#entry button.go:has-text("Send to a moderator")')
-    check('different platform' in await text('#ferr'), T('second check must use another platform'))
+    check('different AI' in await text('#ferr'), T('second check must use another AI'))
     await pg.select_option('#c1-plat', 'Gemini')
     await over('submit form'); await shot('submit')
     await pg.click('#entry button.go:has-text("Send to a moderator")')
     await pg.wait_for_selector('text=Only you can see these', timeout=8000)
     check('Sent to a moderator' in await toast(), T('entry sent'))
+    second = await pg.evaluate("[...window.__mock.db].filter(([k]) => /^entries\\/id[^/]+\\/checks\\//.test(k)).map(([, v]) => v).find(c => c.plat === 'Gemini')")
+    check(second and second['model'] == 'Not recorded' and second['av'] == 'misleading', T(f'skipped details stored as Not recorded {second and second.get("model")}'))
     up = await pg.evaluate("""(() => { const f = [...window.__mock.files.values()][0]; const b = atob(f.url.split(',')[1]);
         let app1 = false; for (let i = 2; i < Math.min(b.length, 65536) - 1; i++) if (b.charCodeAt(i) === 0xFF && b.charCodeAt(i + 1) === 0xE1) { app1 = true; break; }
         return { size: f.size, type: f.type, app1, n: window.__mock.files.size }; })()""")
@@ -245,10 +252,10 @@ async def run(pg, L, photo):
     # Contributor adds a check to a sample ad and starts a class activity.
     await sign_out(); await sign_in(NEW)
     await nav('check-sample-grant'); await pg.wait_for_selector('#chkform')
-    await pg.click('#chkform button.go'); check('Still needed' in await text('#kerr'), T('added check validation'))
-    for k, v in {'plat': 'Perplexity', 'eff': 'Deep research', 'acct': 'Personal, free', 'web': 'On', 'prompt': 'My own question', 'av': 'false'}.items():
-        await pg.select_option(f'#k-{k}', v)
-    await pg.fill('#k-model', 'Not shown'); await pg.fill('#k-ran', '2026-12-20'); await pg.fill('#k-url', 'https://perplexity.ai/search/test'); await pg.fill('#k-gist', 'No agency offers this benefit.')
+    check(await pg.input_value('#k-plat') == 'Claude', T('added check remembers the last AI setup'))
+    await pg.select_option('#k-plat', ''); await pg.click('#chkform button.go'); check('Still needed' in await text('#kerr'), T('added check validation'))
+    await pg.select_option('#k-plat', 'Perplexity'); await pg.select_option('#k-av2', 'false')
+    await pg.fill('#k-url', 'https://perplexity.ai/search/test'); await pg.fill('#k-gist', 'No agency offers this benefit.')
     await pg.click('#chkform button.go'); await pg.wait_for_selector('[data-do=open]')
     await pg.click('[data-do=open]'); check('Waiting for review' in await text(), T('own added check shows as waiting'))
     await nav('ad-' + eid); await pg.wait_for_selector('[data-do=newact]'); await pg.click('[data-do=newact]')
@@ -256,6 +263,11 @@ async def run(pg, L, photo):
     await pg.click('#act button.go'); await pg.wait_for_selector('.code')
     code = (await pg.inner_text('.code')).strip(); check(re.fullmatch(r'[A-Z2-9]{6}', code) is not None, T(f'class code {code}'))
     await over('new activity')
+
+    # Site feedback.
+    await nav('feedback'); await pg.wait_for_selector('#fb-text')
+    await pg.fill('#fb-text', 'Please add a dark mode.'); await pg.click('#feedback button'); await pg.wait_for_timeout(150)
+    check('Thank you' in await toast(), T('site feedback sent'))
 
     # Profile editing.
     await nav('me'); await pg.wait_for_selector('[data-do=editprofile]')
@@ -294,7 +306,11 @@ async def run(pg, L, photo):
 
     # Moderator hides all samples site-wide.
     await sign_out(); await sign_in(MOD)
-    await nav('review'); await pg.wait_for_selector('[data-do=samples]'); await pg.click('[data-do=samples]'); await pg.wait_for_timeout(150)
+    await nav('review'); await pg.wait_for_selector('[data-do=samples]')
+    check('Please add a dark mode.' in await text(), T('site feedback shows in review'))
+    await pg.click('li:has-text("dark mode") [data-do=rm]'); await pg.wait_for_timeout(200)
+    check('dark mode' not in await text(), T('feedback marked done'))
+    await pg.click('[data-do=samples]'); await pg.wait_for_timeout(150)
     await nav('library'); n = await pg.locator('#grid .card').count(); check(n == 1, T(f'site-wide hide leaves only real entries ({n})'))
     check(await pg.locator('#smp').count() == 0, T('reader toggle gone when samples hidden'))
     for h in ['library', 'about', 'classroom', 'review', 'me']:

@@ -25,6 +25,10 @@ const SETUP = [
   ['prompt', 'Prompt used', ['My own question', 'SIFT or Deep Background prompt', 'Prompt from my instructor']]
 ];
 
-const REPORT_KINDS = ['Something is wrong or out of date', 'Private information is showing', 'I represent this company', 'Spam or abuse'];
+const REPORT_KINDS = ['Something is wrong or out of date', 'New evidence', 'Useful for teaching', 'Private information is showing', 'I represent this company', 'Spam or abuse', 'Other'];
+const FEEDBACK_KINDS = ['Idea or suggestion', 'Something is not working', 'Praise', 'Other'];
 
-module.exports = { VERDICTS, VK, PLATFORMS, CATEGORIES, SUITS, TAGS, NOAI, SETUP, REPORT_KINDS };
+// Stored when a contributor skips an optional AI setup detail.
+const NOTREC = 'Not recorded';
+
+module.exports = { VERDICTS, VK, PLATFORMS, CATEGORIES, SUITS, TAGS, NOAI, SETUP, REPORT_KINDS, FEEDBACK_KINDS, NOTREC };

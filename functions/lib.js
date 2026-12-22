@@ -31,6 +31,7 @@ function normalizeCode(code) {
 const DRAFT_SCHEMA = {
   type: 'object',
   properties: {
+    advertiser: { type: 'string', description: 'Who is behind the ad, as named in the screenshots or the fact check. If the person already gave the advertiser, repeat it. If no one is named, write Not identified.' },
     title: { type: 'string', description: 'A plain title of 3 to 6 words naming the ad and its main claim. No colon, no question.' },
     subtitle: { type: 'string', description: 'One line of 6 to 12 words that says what the fact check found.' },
     summary: { type: 'string', description: 'One or two short paragraphs, under 170 words in all, separated by a blank line. Neutral, specific, readable by a college first-year student.' },
@@ -40,7 +41,7 @@ const DRAFT_SCHEMA = {
     suitability: { type: 'string', enum: L.SUITS, description: 'The youngest audience the topic suits.' },
     altText: { type: 'array', items: { type: 'string' }, description: 'One ALT text paragraph per screenshot, in order: what the ad shows and the words it says, under 70 words each.' }
   },
-  required: ['title', 'subtitle', 'summary', 'verdict', 'category', 'tags', 'suitability', 'altText']
+  required: ['advertiser', 'title', 'subtitle', 'summary', 'verdict', 'category', 'tags', 'suitability', 'altText']
 };
 
 function buildPrompt({ text, advertiser, platform, imageCount }) {
@@ -69,6 +70,7 @@ function sanitizeDraft(raw, imageCount) {
   const pick = (v, list) => (list.includes(v) ? v : '');
   const alts = Array.isArray(r.altText) ? r.altText : [];
   return {
+    adv: clean(r.advertiser, 120),
     title: clean(r.title, 80),
     sub: clean(r.subtitle, 140),
     sum: clean(r.summary, 1600),

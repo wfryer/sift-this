@@ -32,8 +32,9 @@ test('codes, links and dates', () => {
 });
 
 test('sanitizeDraft keeps only allowed values', () => {
-  const d = lib.sanitizeDraft({ title: 'x'.repeat(200), subtitle: 'Sub', summary: 'Sum', verdict: 'nonsense', category: 'Home and energy', tags: ['countdown timer', 'made up', 'countdown timer'], suitability: 'College', altText: ['one'] }, 2);
+  const d = lib.sanitizeDraft({ advertiser: 'BrightSave Energy', title: 'x'.repeat(200), subtitle: 'Sub', summary: 'Sum', verdict: 'nonsense', category: 'Home and energy', tags: ['countdown timer', 'made up', 'countdown timer'], suitability: 'College', altText: ['one'] }, 2);
   assert.strictEqual(d.title.length, 80);
+  assert.strictEqual(d.adv, 'BrightSave Energy');
   assert.strictEqual(d.v, '');
   assert.strictEqual(d.cat, 'Home and energy');
   assert.deepStrictEqual(d.tags, ['countdown timer']);

@@ -124,6 +124,11 @@ export function report(entryId, kind, text, uid) {
   return F.addDoc(col('reports'), { entryId, kind, text, at: now(), ...(uid ? { uid } : {}) });
 }
 
+// Feedback about the site from a signed-in person.
+export function sendFeedback(uid, { name, kind, text, page }) {
+  return F.addDoc(col('feedback'), { uid, name, kind, text, page: page || '', at: now() });
+}
+
 // Everything published that a person added: their ads and their checks of other ads.
 export async function profileWork(uid) {
   const [entries, checks] = await Promise.all([
@@ -189,12 +194,13 @@ export function draftEntry(payload) { return call('draftEntry', payload); }
 // ---------- moderating ----------
 
 export async function reviewQueue() {
-  const [entries, checks, comments, reports, requests] = await Promise.all([
+  const [entries, checks, comments, reports, requests, feedback] = await Promise.all([
     all(F.query(col('entries'), F.where('status', '==', 'pending'))),
     all(F.query(F.collectionGroup(db, 'checks'), F.where('status', '==', 'pending'))),
     all(F.query(F.collectionGroup(db, 'comments'), F.where('status', '==', 'pending'))),
     all(col('reports')),
-    all(F.query(col('users'), F.where('role', '==', 'pending')))
+    all(F.query(col('users'), F.where('role', '==', 'pending'))),
+    all(col('feedback'))
   ]);
   // A new entry's own checks are reviewed with the entry, not on their own.
   const fresh = new Set(entries.map(e => e.id));
@@ -205,7 +211,7 @@ export async function reviewQueue() {
     if (fresh.has(eid)) (forEntry[eid] = forEntry[eid] || []).push(c); else added.push(c);
   }
   for (const e of entries) e.checks = (forEntry[e.id] || []).sort((a, b) => a.createdAt - b.createdAt);
-  return { entries, checks: added, comments, reports, requests };
+  return { entries, checks: added, comments, reports, requests, feedback: feedback.sort((a, b) => b.at - a.at) };
 }
 
 export async function publishEntry(e, verdict) {

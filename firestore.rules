@@ -143,6 +143,14 @@ service cloud.firestore {
       allow read, update, delete: if isMod();
     }
 
+    // Feedback about the site from signed-in people; only moderators read it.
+    match /feedback/{id} {
+      allow create: if signedIn() && data().keys().hasOnly(['uid', 'name', 'kind', 'text', 'page', 'at'])
+        && data().uid == me() && reqStr(data().name, 60) && reqStr(data().kind, 60)
+        && reqStr(data().text, 2000) && str(data().page, 200) && data().at == request.time;
+      allow read, update, delete: if isMod();
+    }
+
     // ---------- class activities ----------
     // The document ID is the class code. Students use Cloud Functions.
 

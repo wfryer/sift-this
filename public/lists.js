@@ -27,4 +27,8 @@ export const SETUP = [
   ['prompt', 'Prompt used', ['My own question', 'SIFT or Deep Background prompt', 'Prompt from my instructor']]
 ];
 
-export const REPORT_KINDS = ['Something is wrong or out of date', 'Private information is showing', 'I represent this company', 'Spam or abuse'];
+export const REPORT_KINDS = ['Something is wrong or out of date', 'New evidence', 'Useful for teaching', 'Private information is showing', 'I represent this company', 'Spam or abuse', 'Other'];
+export const FEEDBACK_KINDS = ['Idea or suggestion', 'Something is not working', 'Praise', 'Other'];
+
+// Stored when a contributor skips an optional AI setup detail.
+export const NOTREC = 'Not recorded';

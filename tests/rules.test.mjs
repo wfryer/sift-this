@@ -204,3 +204,12 @@ test('moderators can load the sample entries; contributors cannot', async () => 
   await assertFails(seed(db('cara'), 'cara'));
   await assertSucceeds(seed(db('mod'), 'mod'));
 });
+
+test('site feedback: signed-in people send it, only moderators read it', async () => {
+  const fb = uid => ({ uid, name: 'Dev', kind: 'Idea or suggestion', text: 'Add a dark mode.', page: '#about', at: serverTimestamp() });
+  await assertFails(addDoc(collection(db(null), 'feedback'), fb('x')));
+  await assertFails(addDoc(collection(db('dev'), 'feedback'), fb('cara')));
+  const r = await assertSucceeds(addDoc(collection(db('dev'), 'feedback'), fb('dev')));
+  await assertFails(getDoc(doc(db('dev'), r.path)));
+  await assertSucceeds(getDoc(doc(db('mod'), r.path)));
+});

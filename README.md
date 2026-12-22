@@ -17,7 +17,9 @@ College students and adult learners. Contributors are 18 or older and approved b
 * **Many fact checks per ad.** Each check records the AI platform, model, effort level, account type (personal or school managed), web search, prompt and date, so readers can compare how different setups answered. Checks stay hidden until a reader chooses to reveal them.
 * **Classroom activities.** An instructor gives a class one ad with a class code. Students need no account. They record a first impression, work through the four SIFT steps, record their AI setup and a final verdict. The instructor sees results side by side, can present them to the class, and can download a spreadsheet or a file ready to paste into an AI chat for analysis. Names are left out of downloads.
 * **Contributor profiles** with titles, dates and tags of everything a person has added.
-* **Moderation.** Access requests, new ads (publish, return with a note, delete), added fact checks, comments and reports all go through a review queue.
+* **Moderation.** Access requests, new ads (publish, return with a note, delete), added fact checks, comments, feedback on entries and feedback about the site all go through a review queue.
+* **A short form.** Contributors give six things (screenshot, where they saw it, which AI, share link, the pasted fact check, a reflection). AI drafts the rest for them to check, and AI setup details are optional and remembered.
+* **Rosie.** The site's mascot is an original cartoon of Wes Fryer's golden retriever, drawn in code (`public/rosie.js`), sniffing out the facts.
 * **Privacy.** Screenshots are shrunk on the contributor's device to about 300 KB, which also removes hidden location data, and contributors can black out names and faces before sending. Email addresses are never shown.
 * **Sample entries.** Six invented ads, labeled Sample everywhere they appear, show how the site works until real entries fill the library. Moderators can hide them all at once.
 

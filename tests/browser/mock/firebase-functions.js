@@ -8,7 +8,7 @@ const H = {
     if ((d.text || '').length < 60) fail('invalid-argument', 'Paste the full fact check first.');
     M.lastDraft = d;
     if (M.draftFails) fail('unavailable', 'The AI draft did not work this time. You can fill in these fields yourself.');
-    return { title: 'Test Ad Claim Check', sub: 'The ad shows no evidence for its main claim', sum: 'The ad makes a claim with no evidence. The seller is not named.\n\nThe timer resets on every visit.', v: 'misleading', cat: 'Shopping and sales', tags: ['countdown timer', 'unclear seller'], suit: 'College', alts: (d.images || []).map((_, i) => 'Drafted ALT text for screenshot ' + (i + 1)) };
+    return { adv: 'Drafted Advertiser Inc', title: 'Test Ad Claim Check', sub: 'The ad shows no evidence for its main claim', sum: 'The ad makes a claim with no evidence. The seller is not named.\n\nThe timer resets on every visit.', v: 'misleading', cat: 'Shopping and sales', tags: ['countdown timer', 'unclear seller'], suit: 'College', alts: (d.images || []).map((_, i) => 'Drafted ALT text for screenshot ' + (i + 1)) };
   },
   async getActivity({ code }) {
     const a = M.db.get('activities/' + code); if (!a) fail('not-found', 'No activity has that code. Check it with your instructor.');
