@@ -10,12 +10,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<!-- The server lets browsers keep .js files for a year. Each update gets a new
+     version number (run: node tools/stamp.mjs) so visitors fetch fresh copies. -->
+<script type="importmap">
+{ "imports": {
+  "./app.js": "./app.js?v=202612220510",
+  "./data.js": "./data.js?v=202612220510",
+  "./lists.js": "./lists.js?v=202612220510",
+  "./jpeg.js": "./jpeg.js?v=202612220510",
+  "./config.js": "./config.js?v=202612220510",
+  "./samples.js": "./samples.js?v=202612220510"
+} }
+</script>
 <!-- Start every code file downloading at once instead of one after another. -->
-<link rel="modulepreload" href="app.js">
-<link rel="modulepreload" href="data.js">
-<link rel="modulepreload" href="lists.js">
-<link rel="modulepreload" href="jpeg.js">
-<link rel="modulepreload" href="config.js">
+<link rel="modulepreload" href="app.js?v=202612220510">
+<link rel="modulepreload" href="data.js?v=202612220510">
+<link rel="modulepreload" href="lists.js?v=202612220510">
+<link rel="modulepreload" href="jpeg.js?v=202612220510">
+<link rel="modulepreload" href="config.js?v=202612220510">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js">
@@ -109,6 +121,6 @@ dl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:8px 14px
 <p>Open source on <a href="https://github.com/wfryer/sift-this">GitHub</a>. Entries marked Sample are invented. AI drafts can be wrong, so a person confirms every verdict.</p>
 </div></footer>
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=202612220510"></script>
 </body>
 </html>

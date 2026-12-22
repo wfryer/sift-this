@@ -157,3 +157,17 @@ Open `http://localhost:8000` in a browser. You should see the library with a not
 * Firestore, Cloud Functions and Cloud Storage each have a monthly no-cost allowance on the Blaze plan. A classroom-sized site should stay inside it.
 * Gemini drafting is the part most likely to cost money. The project already has a monthly spending cap for the Gemini API. The server code also limits each function to five copies running at once.
 * To get an email before costs grow, set a budget alert in the Google Cloud console under **Billing**, then **Budgets and alerts**.
+
+## Updating the site later
+
+Your server lets browsers keep `.js` files for a year, so each update gives the code files a new version number in `public/index.html`. The version is already set in every update pushed to GitHub. If you change a code file yourself, run `node tools/stamp.mjs` before uploading.
+
+1. In the `sift-this` folder, run `git pull` to get the update.
+2. Copy the files to your holding folder on the Linode: `scp public/* wesadmin@173.230.132.110:sift-v2-upload/`
+3. Put them live:
+
+```
+ssh -t wesadmin@173.230.132.110 'S=/sites/siftthis.wesfryer.com; U=~/sift-v2-upload; sudo install -o siftthis -g siftthis -m 644 $U/index.html $U/app.js $U/data.js $U/lists.js $U/jpeg.js $U/samples.js $U/config.js $S/files/ && sudo ls -la $S/files'
+```
+
+If an update changes the server code or rules, its notes will include the `firebase deploy` command to run as well.
