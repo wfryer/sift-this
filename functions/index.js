@@ -74,7 +74,7 @@ exports.getActivity = onCall(async (req) => {
   if (!e.exists || e.get('status') !== 'published') throw new HttpsError('not-found', 'The ad for this activity is not available.');
   const img = (e.get('images') || [])[0] || {};
   return {
-    code, title: a.title, ask: a.ask || '', open: a.open !== false, share: !!a.share, sample: !!a.sample,
+    code, title: a.title, className: a.className || '', ask: a.ask || '', open: a.open !== false, share: !!a.share, sample: !!a.sample,
     ad: { url: img.url || '', alt: img.alt || '', advertiser: e.get('adv') || '', platform: e.get('plat') || '' }
   };
 });
@@ -100,7 +100,7 @@ exports.getClassResults = onCall(async (req) => {
   }
   const all = (await ref.collection('responses').orderBy('createdAt').get()).docs.map(s => s.data());
   const e = await db.doc(`entries/${a.entryId}`).get();
-  return { title: a.title, sample: !!a.sample, verdict: e.get('verdict') || '', entryId: a.entryId, ...lib.classResults(all) };
+  return { title: a.title, className: a.className || '', sample: !!a.sample, verdict: e.get('verdict') || '', entryId: a.entryId, ...lib.classResults(all) };
 });
 
 exports.tallyVotes = onDocumentWritten('entries/{entryId}/votes/{uid}', async (event) => {

@@ -13,7 +13,7 @@ const H = {
   async getActivity({ code }) {
     const a = M.db.get('activities/' + code); if (!a) fail('not-found', 'No activity has that code. Check it with your instructor.');
     const e = M.db.get('entries/' + a.entryId); const img = (e.images || [])[0] || {};
-    return { code, title: a.title, ask: a.ask, open: a.open !== false, share: !!a.share, sample: !!a.sample, ad: { url: img.url, alt: img.alt, advertiser: e.adv, platform: e.plat } };
+    return { code, title: a.title, className: a.className || '', ask: a.ask, open: a.open !== false, share: !!a.share, sample: !!a.sample, ad: { url: img.url, alt: img.alt, advertiser: e.adv, platform: e.plat } };
   },
   async submitResponse({ code, response }) {
     const a = M.db.get('activities/' + code); if (!a) fail('not-found', 'No activity');

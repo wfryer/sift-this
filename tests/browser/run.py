@@ -96,6 +96,8 @@ async def run(pg, L, photo):
     check('Sign in with Google' in await text(), T('submit asks visitors to sign in'))
     await nav('about'); await shot('about')
     check('How AI is used here' in await text() and 'Google Gemini' in await text(), T('About explains how AI is used'))
+    check('Related projects' in await text() and 'Who Targets Me' in await text() and 'Site last updated' in await text(), T('About lists related projects and last update'))
+    check('Add to Home Screen' in await text() and '#submit' in await text(), T('About explains the home screen shortcut'))
     await pg.click('[data-do=video]'); await pg.wait_for_selector('.video iframe')
     src = await pg.get_attribute('.video iframe', 'src'); check('youtube-nocookie.com/embed/V7h0VevE27E' in src, T('video loads only after pressing play'))
     await nav('library'); await shot('empty')
@@ -159,6 +161,7 @@ async def run(pg, L, photo):
     await sign_out(); await sign_in(NEW)
     await nav('submit'); await pg.wait_for_selector('#ask')
     await pg.click('#ask button'); check('Fill in' in await text('#ask-err'), T('request form validation'))
+    await pg.select_option('#ask-intent', 'Run class activities'); await pg.fill('#ask-org', 'Example College, COMM 101')
     await pg.fill('#ask-why', 'I teach adult learners and collect ads.'); await pg.check('#ask-age'); await pg.click('#ask button')
     await pg.wait_for_selector('text=Your request is waiting'); check(True, T('request pending message'))
     await nav('classroom'); check('Approved contributors' in await text(), T('pending person cannot start activities'))
@@ -166,7 +169,7 @@ async def run(pg, L, photo):
     # Moderator approves.
     await sign_out(); await sign_in(MOD)
     await nav('review'); await pg.wait_for_selector('[data-do=qok]')
-    check('Nia Learner' in await text(), T('request appears in review'))
+    check('Nia Learner' in await text() and 'Example College' in await text() and 'run class activities' in await text(), T('request in review shows intent and school'))
     await pg.click('[data-do=qok]'); await pg.wait_for_timeout(200)
     check('Approved as a contributor' in await toast(), T('approve contributor'))
     check('Useful example' in await text(), T('comment waits in review'))
@@ -260,6 +263,7 @@ async def run(pg, L, photo):
     await nav('ad-' + eid); await pg.wait_for_selector('[data-do=open]')
     await pg.click('[data-do=open]'); check('Cross-checked' in await text(), T('cross-checked badge'))
     check('View it on facebook.com' in await text(), T('original ad link on the ad page'))
+    check('ReportFraud.ftc.gov' in await text(), T('report this ad note'))
     check('Waiting for review' not in await text(), T('published checks show as published'))
 
     # Contributor adds a check to a sample ad and starts a class activity.
@@ -273,8 +277,19 @@ async def run(pg, L, photo):
     await pg.click('[data-do=open]'); check('Waiting for review' in await text(), T('own added check shows as waiting'))
     await nav('ad-' + eid); await pg.wait_for_selector('[data-do=newact]'); await pg.click('[data-do=newact]')
     await pg.wait_for_selector('#act'); check(await pg.input_value('#act-ad') == eid, T('activity form starts with that ad'))
-    await pg.click('#act button.go'); await pg.wait_for_selector('.code')
+    await pg.fill('#act-class', 'COMM 101, Section 1'); await pg.fill('#act-code', 'bad code'); await pg.click('#act button.go')
+    check('4 to 8 letters' in await text('#act-err'), T('custom code checked'))
+    await pg.fill('#act-code', 'PLUG42'); await pg.click('#act button.go'); await pg.wait_for_timeout(300)
+    check('already in use' in await text('#act-err'), T('a code in use is refused'))
+    await pg.fill('#act-code', ''); await pg.click('#act button.go'); await pg.wait_for_selector('.code')
     code = (await pg.inner_text('.code')).strip(); check(re.fullmatch(r'[A-Z2-9]{6}', code) is not None, T(f'class code {code}'))
+    check('COMM 101, Section 1' in await text() and 'created' in await text(), T('results show class name and date'))
+    lms = await pg.input_value('#lms-text'); check(f'#join-{code}' in lms and 'COMM 101, Section 1' in lms, T('course text has the join link and class name'))
+    await pg.click('[data-do=actcopy]'); await pg.wait_for_selector('#act-class')
+    check(await pg.input_value('#act-class') == '' and 'Copied from class code' in await text(), T('copy for another section prefills the form'))
+    await pg.fill('#act-class', 'COMM 101, Section 2'); await pg.fill('#act-code', 'COMM1012'); await pg.click('#act button.go'); await pg.wait_for_selector('.code')
+    check((await pg.inner_text('.code')).strip() == 'COMM1012', T('custom class code used'))
+    await nav('results-' + code); await pg.wait_for_selector('[data-do=toggle]')
     await over('new activity')
 
     # Site feedback.
@@ -293,6 +308,7 @@ async def run(pg, L, photo):
     # A student with no account joins and submits.
     await sign_out()
     await nav('classroom'); await pg.fill('#code', code.lower()); await pg.click('#join button'); await pg.wait_for_selector('#j-name')
+    check('COMM 101, Section 1' in await text(), T('students see the class name'))
     await pg.fill('#j-name', 'Sam'); await pg.select_option('#j-first', 'supported')
     for k in ['stop', 'inv', 'find', 'trace']: await pg.fill('#j-' + k, 'Answer for ' + k)
     await pg.select_option('#j-final', 'misleading'); await pg.select_option('#j-conf', '4')

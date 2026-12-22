@@ -25,9 +25,10 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (me() == uid || isMod());
       allow create: if signedIn() && me() == uid
-        && data().keys().hasOnly(['role', 'name', 'why', 'over18', 'email', 'requestedAt'])
+        && data().keys().hasOnly(['role', 'name', 'why', 'intent', 'org', 'over18', 'email', 'requestedAt'])
         && data().role == 'pending' && data().over18 == true
         && reqStr(data().name, 60) && reqStr(data().why, 1500)
+        && str(data().get('intent', ''), 60) && str(data().get('org', ''), 160)
         && data().email == request.auth.token.email
         && data().requestedAt == request.time;
       allow update, delete: if isMod();
@@ -157,12 +158,13 @@ service cloud.firestore {
     match /activities/{code} {
       allow read: if signedIn() && (resource.data.byUid == me() || isMod());
       allow create: if isMod() || (isContrib() && code.matches('^[A-Z0-9]{4,8}$')
-        && data().keys().hasOnly(['title', 'ask', 'entryId', 'byUid', 'open', 'share', 'createdAt'])
-        && reqStr(data().title, 140) && str(data().ask, 1500) && data().byUid == me()
+        && data().keys().hasOnly(['title', 'ask', 'className', 'entryId', 'byUid', 'open', 'share', 'createdAt'])
+        && reqStr(data().title, 140) && str(data().ask, 1500) && str(data().get('className', ''), 80) && data().byUid == me()
         && data().open is bool && data().share is bool && data().createdAt == request.time
         && entryDoc(data().entryId).data.status == 'published');
       allow update: if isMod() || (signedIn() && resource.data.byUid == me()
-        && data().diff(resource.data).affectedKeys().hasOnly(['open', 'share', 'title', 'ask']));
+        && data().diff(resource.data).affectedKeys().hasOnly(['open', 'share', 'title', 'ask', 'className'])
+        && str(data().get('className', ''), 80));
       allow delete: if isMod() || (signedIn() && resource.data.byUid == me());
 
       match /responses/{responseId} {

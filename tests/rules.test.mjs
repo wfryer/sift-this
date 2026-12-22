@@ -219,3 +219,13 @@ test('entries: a link to the original ad must be https', async () => {
   await assertSucceeds(setDoc(doc(f, 'entries/withad'), entry({ adUrl: 'https://x.com/DHSgov/status/1' })));
   await assertFails(setDoc(doc(f, 'entries/badad'), entry({ adUrl: 'javascript:alert(1)' })));
 });
+
+test('access requests may include intent and school; activities may include a class name', async () => {
+  const u = db('newbie');
+  await assertSucceeds(setDoc(doc(u, 'users/newbie'), { role: 'pending', name: 'New', why: 'Teaching', intent: 'Both', org: 'Example College', over18: true, email: 'newbie@example.com', requestedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(db('other'), 'users/other'), { role: 'pending', name: 'O', why: 'x', intent: 'x'.repeat(61), over18: true, email: 'other@example.com', requestedAt: serverTimestamp() }));
+  const act = { title: 'What would you call this ad?', ask: '', className: 'COMM 101, Section 1', entryId: 'pub', byUid: 'cara', open: true, share: true, createdAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(db('cara'), 'activities/COMM1011'), act));
+  await assertSucceeds(updateDoc(doc(db('cara'), 'activities/COMM1011'), { className: 'COMM 101, Section 2' }));
+  await assertFails(setDoc(doc(db('cara'), 'activities/COMM1012'), { ...act, className: 'x'.repeat(81) }));
+});

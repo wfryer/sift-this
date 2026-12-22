@@ -167,7 +167,7 @@ Your server lets browsers keep `.js` files for a year, so each update gives the 
 3. Put them live:
 
 ```
-ssh -t wesadmin@173.230.132.110 'S=/sites/siftthis.wesfryer.com; U=~/sift-v2-upload; sudo install -o siftthis -g siftthis -m 644 $U/index.html $U/404.html $U/app.js $U/data.js $U/lists.js $U/jpeg.js $U/rosie.js $U/samples.js $U/config.js $S/files/ && sudo ls -la $S/files'
+ssh -t wesadmin@173.230.132.110 'S=/sites/siftthis.wesfryer.com; U=~/sift-v2-upload; sudo install -o siftthis -g siftthis -m 644 $U/index.html $U/404.html $U/app.js $U/data.js $U/lists.js $U/jpeg.js $U/rosie.js $U/rosie-180.png $U/rosie-192.png $U/samples.js $U/config.js $S/files/ && sudo ls -la $S/files'
 ```
 
 If an update changes the server code or rules, its notes will include the `firebase deploy` command to run as well.

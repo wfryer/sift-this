@@ -66,9 +66,9 @@ export async function getAccount(uid) {
 
 // A new person asks to contribute: a private account record with role 'pending'
 // and a public profile with the name they chose.
-export async function requestAccess(user, { name, why }) {
+export async function requestAccess(user, { name, why, intent = '', org = '' }) {
   const b = F.writeBatch(db);
-  b.set(ref(`users/${user.uid}`), { role: 'pending', name, why, over18: true, email: user.email, requestedAt: now() });
+  b.set(ref(`users/${user.uid}`), { role: 'pending', name, why, intent, org, over18: true, email: user.email, requestedAt: now() });
   b.set(ref(`profiles/${user.uid}`), { name, bio: '', link: '', joined: now() });
   await b.commit();
 }
@@ -256,14 +256,26 @@ export async function myActivities(uid) {
 }
 
 // Make a code that is not in use yet. The code is the document ID.
-export async function createActivity(uid, { entryId, title, ask, share }) {
+export async function createActivity(uid, { entryId, title, ask, share, className = '', code: wanted = '' }) {
+  const doc = { title, ask, className, entryId, byUid: uid, open: true, share, createdAt: now() };
+  if (wanted) {
+    // A chosen code: check with the server first that no activity uses it,
+    // so nobody's activity can be replaced.
+    try { await openActivity(wanted); throw new Error('taken'); } catch (e) {
+      if (e.message === 'taken' || !(e.code || '').endsWith('not-found')) throw new Error(`The code ${wanted} is already in use. Try another, or leave it blank for a random one.`);
+    }
+    try { await F.setDoc(ref(`activities/${wanted}`), doc); return wanted; } catch (e) {
+      if ((e.code || '').endsWith('permission-denied')) throw new Error(`The code ${wanted} is already in use. Try another, or leave it blank for a random one.`);
+      throw e;
+    }
+  }
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   for (let tries = 0; tries < 6; tries++) {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), n => letters[n % letters.length]).join('');
     try {
       // If the code is taken, this write counts as an edit of someone else's
       // activity, which the rules refuse, so try another code.
-      await F.setDoc(ref(`activities/${code}`), { title, ask, entryId, byUid: uid, open: true, share, createdAt: now() });
+      await F.setDoc(ref(`activities/${code}`), doc);
       return code;
     } catch (e) {
       if (!(e.code || '').endsWith('permission-denied')) throw e;

@@ -10,5 +10,7 @@ const html = readFileSync(file, 'utf8');
 const out = html.replace(/\?v=[0-9a-z]+/g, '?v=' + v);
 const n = (html.match(/\?v=[0-9a-z]+/g) || []).length;
 if (!n) { console.error('No ?v= version marks found in public/index.html'); process.exit(1); }
-writeFileSync(file, out);
-console.log(`Version ${v} set in ${n} places in public/index.html`);
+const iso = new Date().toISOString().slice(0, 16) + ':00Z';
+const stamped = out.replace(/<meta name="sift-updated" content="[^"]*">/, `<meta name="sift-updated" content="${iso}">`);
+writeFileSync(file, stamped);
+console.log(`Version ${v} set in ${n} places, and the last-updated date, in public/index.html`);
