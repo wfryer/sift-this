@@ -100,6 +100,10 @@ function updated() {
   const m = document.querySelector('meta[name="sift-updated"]'), t = m && Date.parse(m.content);
   return t ? new Date(t).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'recently';
 }
+// The public address of the site, used in links people copy or bookmark,
+// so a test copy on your laptop still gives out the real address.
+// If you run your own copy of SIFT This, change this to your address.
+const SITE = 'https://siftthis.wesfryer.com/', SITE_HOST = new URL(SITE).host;
 const SAVED = 'sift-setup';
 const savedSetup = () => { try { return JSON.parse(localStorage.getItem(SAVED) || '{}'); } catch { return {}; } };
 function saveSetup(c) {
@@ -342,11 +346,11 @@ views.results = code => {
 };
 
 // Text an instructor can paste into Canvas or another course site.
-const joinUrl = code => location.origin + location.pathname.replace(/index\.html$/, '') + '#join-' + code;
+const joinUrl = code => SITE + '#join-' + code;
 function lmsText(a, code) {
   const url = joinUrl(code);
   return [`SIFT This class activity: ${a.title}`, a.className, '',
-    `Open this link: ${url}`, `(Or go to ${location.host}, choose Classroom, and enter the class code ${code}.)`,
+    `Open this link: ${url}`, `(Or go to ${SITE_HOST}, choose Classroom, and enter the class code ${code}.)`,
     'No account is needed. Plan on 20 to 30 minutes.', '',
     '1. Look at the ad and record your first impression before you check anything.',
     '2. Work through the four SIFT steps: Stop, Investigate the source, Find better coverage, Trace the claim to its origin.',
@@ -358,7 +362,7 @@ function lmsText(a, code) {
 function lmsHtml(a, code) {
   const url = joinUrl(code);
   return `<h3>SIFT This class activity: ${esc(a.title)}</h3>${a.className ? `<p><em>${esc(a.className)}</em></p>` : ''}
-<p><strong><a href="${esc(url)}">Open the activity</a></strong> (or go to ${esc(location.host)}, choose Classroom, and enter the class code <strong>${esc(code)}</strong>). No account is needed. Plan on 20 to 30 minutes.</p>
+<p><strong><a href="${esc(url)}">Open the activity</a></strong> (or go to ${esc(SITE_HOST)}, choose Classroom, and enter the class code <strong>${esc(code)}</strong>). No account is needed. Plan on 20 to 30 minutes.</p>
 <ol><li>Look at the ad and record your first impression before you check anything.</li><li>Work through the four SIFT steps: Stop, Investigate the source, Find better coverage, Trace the claim to its origin.</li><li>If you use an AI tool, record which one and how it was set up, and paste a share link if you have one.</li><li>Choose your final verdict and how sure you are.</li><li>Submit your work. ${a.share ? 'You will then see how the whole class answered.' : 'Your instructor will share the class results.'}</li></ol>${a.ask ? `<p><strong>Instructions:</strong> ${esc(a.ask)}</p>` : ''}`;
 }
 const lmsBox = (a, code) => `<div class="note sec"><h2>Add to your course</h2><p style="margin-top:8px">Paste this into an assignment, page or announcement in Canvas or any course site.</p>
@@ -490,7 +494,7 @@ views.about = () => `<div class="two"><div><h1>How <span class="wm"><span class=
 <div class="two sec"><div><h2 style="margin-bottom:10px">Who made this</h2><p>SIFT This was created by <a href="https://wesfryer.com">Wes Fryer</a>, a media literacy and STEM educator. It grew out of his <a href="https://medialiteracy.wesfryer.com/concw">Conspiracies and Culture Wars (#ConCW)</a> inquiry project, which helps people navigate a polarized information environment.</p><p>Explore more at <a href="https://medialiteracy.wesfryer.com">Media Literacy Resources</a> and <a href="https://ai.wesfryer.com">Learning AI with Wes Fryer</a>. The code is open source on <a href="https://github.com/wfryer/sift-this">GitHub</a>.</p></div>
 <div><div class="empty" style="margin-bottom:22px">${rosie('sniff', 140, 'Rosie the golden retriever holding a magnifying glass')}<div><h2 style="margin-bottom:10px">Meet Rosie</h2><p>Rosie is <a href="https://wesfryer.com">Wes Fryer</a>'s golden retriever. Retrievers are known for finding things and bringing them back, and Rosie is very good at sniffing things out. On SIFT This, she is a reminder to stop and sniff out the facts before you believe, click or share.</p></div></div>
 <h2 style="margin-bottom:10px">What "Sample" means</h2><p>${sb({ sample: 1 })}Entries, people and class results with this label are invented. They show how the site works until real fact checks fill the library, and moderators can hide them all at once.</p>
-<h2 style="margin:22px 0 10px">Add SIFT This to your phone's home screen</h2><p>Ads disappear fast, so it helps to have SIFT This one tap away. Open <a href="#submit">${esc(location.host + location.pathname.replace(/index\.html$/, ''))}#submit</a> on your phone, the direct link to <b>Add an ad</b>, then:</p>
+<h2 style="margin:22px 0 10px">Add SIFT This to your phone's home screen</h2><p>Ads disappear fast, so it helps to have SIFT This one tap away. Open <a href="${SITE}#submit">${esc(SITE_HOST)}/#submit</a> on your phone, the direct link to <b>Add an ad</b>, then:</p>
 <ul style="margin:8px 0 0 20px"><li><b>iPhone or iPad (Safari):</b> tap the <b>Share</b> button, then <b>Add to Home Screen</b>, then <b>Add</b>.</li><li><b>Android (Chrome):</b> tap the <b>three dots</b> menu, then <b>Add to Home screen</b>, then <b>Add</b>.</li></ul>
 <p style="margin-top:8px">Rosie's icon appears on your home screen. Take a screenshot when you see an ad, tap Rosie, and add it.</p>
 <h2 style="margin:22px 0 10px">Privacy</h2><p>Anyone can read the library without an account. Contributors sign in with Google; their email address stays private and only their chosen name, bio and contributions are public. Students join class activities with a code and no account, and only their instructor sees their names. Uploaded screenshots are shrunk and stripped of location data, and contributors can cover names and faces before sending.</p></div></div>
