@@ -43,6 +43,9 @@ service cloud.firestore {
         && reqStr(data().name, 60) && str(data().get('bio', ''), 600)
         && httpsOrEmpty(data().get('link', ''))
         && data().get('gravatar', '').matches('^([0-9a-f]{64})?$')
+        // A bio and a website link wait until a moderator approves the person,
+        // so new sign-ins cannot use profile pages to post links.
+        && (isContrib() || (data().get('bio', '') == '' && data().get('link', '') == ''))
         && (resource == null ? data().joined == request.time : data().joined == resource.data.joined));
       allow delete: if isMod();
     }
@@ -59,6 +62,18 @@ service cloud.firestore {
       return ['title', 'sub', 'sum', 'v', 'cat', 'tags', 'suit', 'adv', 'plat', 'seen', 'where', 'adUrl',
               'images', 'refl', 'text', 'byUid', 'byName', 'status', 'createdAt', 'updatedAt'];
     }
+    // A screenshot must be a file the contributor uploaded to this project's storage,
+    // in their own folder, so an approved ad cannot later point to an outside image.
+    function okImg(i) {
+      return i is map && i.keys().hasOnly(['url', 'path', 'alt']) && str(i.get('alt', ''), 600)
+        && i.url is string && i.url.size() <= 600
+        && i.url.matches('^https://firebasestorage[.]googleapis[.]com/v0/b/[a-z0-9._-]+/o/uploads%2F' + me() + '%2F[A-Za-z0-9._%-]+([?][^\\s#]*)?$')
+        && str(i.get('path', ''), 300) && (i.get('path', '') == '' || i.path.matches('^uploads/' + me() + '/.+$'));
+    }
+    function okImgs(l) {
+      return l is list && l.size() >= 1 && l.size() <= 3 && okImg(l[0])
+        && (l.size() < 2 || okImg(l[1])) && (l.size() < 3 || okImg(l[2]));
+    }
     // extra: keys allowed beyond the contributor's own fields, such as a moderator's note on a returned entry.
     function validEntry(extra) {
       return data().keys().hasOnly(entryFields().concat(extra))
@@ -66,8 +81,7 @@ service cloud.firestore {
         && verdict(data().v) && reqStr(data().cat, 40) && data().tags is list && data().tags.size() <= 6
         && reqStr(data().suit, 20) && reqStr(data().adv, 120) && reqStr(data().plat, 40)
         && reqStr(data().seen, 10) && str(data().where, 200) && httpsOrEmpty(data().get('adUrl', ''))
-        && data().images is list && data().images.size() >= 1 && data().images.size() <= 3
-        && data().images[0].url is string
+        && okImgs(data().images)
         && reqStr(data().refl, 3000) && str(data().text, 60000)
         && data().byUid == me() && reqStr(data().byName, 60)
         && data().status == 'pending' && data().updatedAt == request.time;

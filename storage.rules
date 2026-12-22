@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Screenshots for SIFT This. The website shrinks every image to a JPEG of
 // about 300 KB before upload; these rules refuse anything else.
-// The checkUpload function also deletes any JPEG that still carries EXIF data.
+// The checkUpload function removes EXIF and XMP data and deletes anything else.
 
 service firebase.storage {
   match /b/{bucket}/o {
@@ -11,7 +11,9 @@ service firebase.storage {
     }
 
     match /uploads/{uid}/{entryId}/{fileName} {
-      allow read: if true;
+      // Anyone with a file's link can open it, but no one can list the folders,
+      // so screenshots from entries that are waiting or were declined stay unlisted.
+      allow get: if true;
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.size < 700 * 1024
         && request.resource.contentType == 'image/jpeg'

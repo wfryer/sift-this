@@ -95,6 +95,9 @@ async def run(pg, L, photo):
     for h in ['about', 'classroom', 'submit']:
         await nav(h); await over(h)
     check('Sign in with Google' in await text(), T('submit asks visitors to sign in'))
+    for h in ['constructor', '__proto__', 'toString', '%E0%A4%A', 'ad-<img src=x onerror=alert(1)>']:
+        await nav(h)
+    check(await pg.locator('#view img[src="x"]').count() == 0 and await pg.locator('#view').count() == 1, T('odd page addresses fall back safely'))
     await nav('about'); await shot('about')
     check('How AI is used here' in await text() and 'Google Gemini' in await text(), T('About explains how AI is used'))
     check('Related projects' in await text() and 'Who Targets Me' in await text() and 'Site last updated' in await text(), T('About lists related projects and last update'))

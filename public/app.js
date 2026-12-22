@@ -253,7 +253,7 @@ views.person = uid => {
 // If Gravatar has no picture for them, the image removes itself and the initial shows.
 const avatar = (p, size) => `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px">${p.gravatar
   ? `<img src="https://gravatar.com/avatar/${esc(p.gravatar)}?s=${size * 2}&d=404" alt="" width="${size}" height="${size}" onerror="this.remove()">` : ''}<span>${esc((p.name || '?').trim().charAt(0).toUpperCase())}</span></span>`;
-const profileForm = p => `<form id="profile" class="note" style="margin-top:12px"><label class="field"><span>Name to show publicly</span><small>A pen name is fine.</small><input id="pf-name" required maxlength="60" value="${esc(p.name)}"></label><label class="field"><span>Short bio</span><textarea id="pf-bio" maxlength="600">${esc(p.bio)}</textarea></label><label class="field"><span>One website link</span><small>Optional. Must start with https://</small><input id="pf-link" type="url" maxlength="200" value="${esc(p.link)}" placeholder="https://"></label>
+const profileForm = p => `<form id="profile" class="note" style="margin-top:12px"><label class="field"><span>Name to show publicly</span><small>A pen name is fine.</small><input id="pf-name" required maxlength="60" value="${esc(p.name)}"></label>${isContrib() ? `<label class="field"><span>Short bio</span><textarea id="pf-bio" maxlength="600">${esc(p.bio)}</textarea></label><label class="field"><span>One website link</span><small>Optional. Must start with https://</small><input id="pf-link" type="url" maxlength="200" value="${esc(p.link)}" placeholder="https://"></label>` : '<p class="soft">You can add a short bio and a website link once a moderator approves your request.</p>'}
 <label class="toggle"><input type="checkbox" id="pf-grav" ${p.gravatar ? 'checked' : ''}>Show my Gravatar picture</label>
 <p class="soft" style="margin-top:4px">Uses the picture linked to your sign-in email at <a href="https://gravatar.com" rel="noopener">gravatar.com</a>, where you can add or change it. SIFT This saves a scrambled code made from your email, not the email itself, though someone who already knows your email could match it to you.</p>
 <button class="go">Save profile</button><p class="err" id="pf-err" aria-live="polite"></p></form>`;
@@ -512,9 +512,9 @@ views.about = () => `<div class="two"><div><h1>How <span class="wm"><span class=
 // ---------- drawing ----------
 
 function draw() {
-  const h = decodeURIComponent(location.hash.slice(1)) || 'library';
+  let h; try { h = decodeURIComponent(location.hash.slice(1)) || 'library'; } catch { h = 'library'; }
   const m = h.match(/^(ad|person|join|results|present|check)-(.+)$/);
-  const k = m ? m[1] : views[h] ? h : 'library';
+  const k = m ? m[1] : Object.hasOwn(views, h) ? h : 'library';
   const arg = m ? (k === 'join' || k === 'results' || k === 'present' ? m[2].toUpperCase() : m[2]) : undefined;
   // Keep focus and cursor position when a redraw happens while someone types.
   const a = document.activeElement, fid = a && a.id, sel = a && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
@@ -717,7 +717,8 @@ const send = {
     S.acct = await D.getAccount(S.user.uid); S.prof = await D.getProfile(S.user.uid); draw(); toast('Request sent to the moderators');
   }),
   profile: f => busy(f, async () => {
-    const name = $('#pf-name').value.trim(), bio = $('#pf-bio').value.trim(), link = $('#pf-link').value.trim();
+    const val = id => ($(id) ? $(id).value.trim() : '');
+    const name = val('#pf-name'), bio = val('#pf-bio'), link = val('#pf-link');
     if (!name) { $('#pf-err').textContent = 'Add a name to show.'; return; }
     if (link && !isHttps(link)) { $('#pf-err').textContent = 'The link must start with https://'; return; }
     const gravatar = $('#pf-grav').checked && S.user.email ? await D.gravatarHash(S.user.email) : '';

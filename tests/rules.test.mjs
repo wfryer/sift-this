@@ -10,7 +10,7 @@ import {
   doc, setDoc, getDoc, updateDoc, addDoc, collection, collectionGroup, query, where, getDocs,
   serverTimestamp, writeBatch, deleteField
 } from 'firebase/firestore';
-import { ref, uploadBytes } from 'firebase/storage';
+import { ref, uploadBytes, getMetadata, listAll } from 'firebase/storage';
 import * as samples from '../public/samples.js';
 
 const root = new URL('..', import.meta.url);
@@ -29,10 +29,15 @@ const users = { mod: 'moderator', cara: 'contributor', dev: 'contributor', pat: 
 const db = uid => (uid ? env.authenticatedContext(uid, { email: uid + '@example.com' }) : env.unauthenticatedContext()).firestore();
 const st = uid => (uid ? env.authenticatedContext(uid, { email: uid + '@example.com' }) : env.unauthenticatedContext()).storage();
 
+// A screenshot as the website stores it: a download link into the uploader's own folder.
+const img = (uid, name = 'img-abc123.jpg') => ({
+  url: `https://firebasestorage.googleapis.com/v0/b/demo-sift.appspot.com/o/uploads%2F${uid}%2Fe1%2F${name}?alt=media&token=1b2c3d4e-0000-4a5b-8c9d-123456789abc`,
+  path: `uploads/${uid}/e1/${name}`, alt: 'An ad'
+});
 const entry = (over = {}) => ({
   title: 'Plug That Cuts Bills', sub: 'A gadget claim', sum: 'No test results are shown.', v: 'false',
   cat: 'Home and energy', tags: ['countdown timer'], suit: 'College', adv: 'WattWhisk', plat: 'YouTube',
-  seen: '2026-12-09', where: 'example.com', images: [{ url: 'https://example.com/a.jpg', alt: 'An ad' }],
+  seen: '2026-12-09', where: 'example.com', images: [img('cara')],
   refl: 'Saw it on my phone.', text: 'Full fact check text', byUid: 'cara', byName: 'Cara',
   status: 'pending', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...over
 });
@@ -235,4 +240,30 @@ test('profiles may hold a Gravatar hash, never anything else in that field', asy
   await assertSucceeds(setDoc(doc(f, 'profiles/cara'), { name: 'Cara', bio: '', link: '', joined: serverTimestamp() }));
   await assertSucceeds(updateDoc(doc(f, 'profiles/cara'), { gravatar: 'a'.repeat(64) }));
   await assertFails(updateDoc(doc(f, 'profiles/cara'), { gravatar: 'cara@example.com' }));
+});
+
+test('screenshots must be the contributor's own uploads to this project', async () => {
+  const f = db('cara');
+  await assertSucceeds(setDoc(doc(f, 'entries/img1'), entry({ images: [img('cara'), img('cara', 'img-def456.jpg')] })));
+  await assertFails(setDoc(doc(f, 'entries/img2'), entry({ images: [{ url: 'https://example.com/a.jpg', alt: 'An ad' }] })));
+  await assertFails(setDoc(doc(f, 'entries/img3'), entry({ images: [img('dev')] })));
+  await assertFails(setDoc(doc(f, 'entries/img4'), entry({ images: [img('cara'), { url: 'https://evil.example/x.jpg', alt: '' }] })));
+  await assertFails(setDoc(doc(f, 'entries/img5'), entry({ images: [{ ...img('cara'), onerror: 'x' }] })));
+  await assertFails(setDoc(doc(f, 'entries/img6'), entry({ images: [{ ...img('cara'), url: img('cara').url.replace('https://firebasestorage.googleapis.com', 'https://firebasestorage.googleapis.com.evil.example') }] })));
+});
+
+test('a bio and website link wait until a person is approved', async () => {
+  const f = db('pat');
+  await assertSucceeds(setDoc(doc(f, 'profiles/pat'), { name: 'Pat', bio: '', link: '', joined: serverTimestamp() }));
+  await assertFails(updateDoc(doc(f, 'profiles/pat'), { link: 'https://spam.example' }));
+  await assertFails(updateDoc(doc(f, 'profiles/pat'), { bio: 'Buy now' }));
+  await assertSucceeds(updateDoc(doc(f, 'profiles/pat'), { name: 'Pat R.' }));
+});
+
+test('screenshots open by link, but no one can list the folders', async () => {
+  const jpg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, 0xFF, 0xD9]);
+  await assertSucceeds(uploadBytes(ref(st('cara'), 'uploads/cara/e9/img-list01.jpg'), jpg, { contentType: 'image/jpeg' }));
+  await assertSucceeds(getMetadata(ref(st(null), 'uploads/cara/e9/img-list01.jpg')));
+  await assertFails(listAll(ref(st(null), 'uploads/cara/e9')));
+  await assertFails(listAll(ref(st('dev'), 'uploads')));
 });
