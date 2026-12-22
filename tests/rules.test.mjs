@@ -232,6 +232,7 @@ test('access requests may include intent and school; activities may include a cl
 
 test('profiles may hold a Gravatar hash, never anything else in that field', async () => {
   const f = db('cara');
+  await assertSucceeds(setDoc(doc(f, 'profiles/cara'), { name: 'Cara', bio: '', link: '', joined: serverTimestamp() }));
   await assertSucceeds(updateDoc(doc(f, 'profiles/cara'), { gravatar: 'a'.repeat(64) }));
   await assertFails(updateDoc(doc(f, 'profiles/cara'), { gravatar: 'cara@example.com' }));
 });
