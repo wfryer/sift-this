@@ -14,22 +14,22 @@
      version number (run: node tools/stamp.mjs) so visitors fetch fresh copies. -->
 <script type="importmap">
 { "imports": {
-  "./app.js": "./app.js?v=202612220522",
-  "./data.js": "./data.js?v=202612220522",
-  "./lists.js": "./lists.js?v=202612220522",
-  "./jpeg.js": "./jpeg.js?v=202612220522",
-  "./config.js": "./config.js?v=202612220522",
-  "./rosie.js": "./rosie.js?v=202612220522",
-  "./samples.js": "./samples.js?v=202612220522"
+  "./app.js": "./app.js?v=202612221052",
+  "./data.js": "./data.js?v=202612221052",
+  "./lists.js": "./lists.js?v=202612221052",
+  "./jpeg.js": "./jpeg.js?v=202612221052",
+  "./config.js": "./config.js?v=202612221052",
+  "./rosie.js": "./rosie.js?v=202612221052",
+  "./samples.js": "./samples.js?v=202612221052"
 } }
 </script>
 <!-- Start every code file downloading at once instead of one after another. -->
-<link rel="modulepreload" href="app.js?v=202612220522">
-<link rel="modulepreload" href="data.js?v=202612220522">
-<link rel="modulepreload" href="lists.js?v=202612220522">
-<link rel="modulepreload" href="jpeg.js?v=202612220522">
-<link rel="modulepreload" href="rosie.js?v=202612220522">
-<link rel="modulepreload" href="config.js?v=202612220522">
+<link rel="modulepreload" href="app.js?v=202612221052">
+<link rel="modulepreload" href="data.js?v=202612221052">
+<link rel="modulepreload" href="lists.js?v=202612221052">
+<link rel="modulepreload" href="jpeg.js?v=202612221052">
+<link rel="modulepreload" href="rosie.js?v=202612221052">
+<link rel="modulepreload" href="config.js?v=202612221052">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js">
@@ -117,6 +117,15 @@ dl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:8px 14px
 details.more{border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 16px}
 details.more summary{cursor:pointer;font-weight:700;padding:4px 0}details.more[open] summary{margin-bottom:10px}
 .newact{margin-bottom:8px}
+.video{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#14162a}
+.video iframe,.vplay{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vplay{padding:0;background:#14162a;cursor:pointer;border-radius:0}.vplay img{width:100%;height:100%;object-fit:cover;opacity:.9}
+.vplay .play{position:absolute;left:50%;top:50%;width:72px;height:50px;transform:translate(-50%,-50%);background:#e62117;border-radius:14px}
+.vplay .play::after{content:"";position:absolute;left:29px;top:14px;border-style:solid;border-width:11px 0 11px 18px;border-color:transparent transparent transparent #fff}
+.vplay:hover .play,.vplay:focus-visible .play{background:#c4170f}
+.aitag{font-style:normal;font-weight:700;font-size:12px;background:var(--mark);color:var(--ink);border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap}
+.aihelp{margin:6px 0 4px;font-size:15px}
+#draft-msg .ok,#draft-msg .wait{display:flex;align-items:center;gap:10px}#draft-msg .ok{background:#e9f7f0;border-radius:12px;padding:10px 12px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -142,6 +151,6 @@ details.more summary{cursor:pointer;font-weight:700;padding:4px 0}details.more[o
 <p><a href="#feedback">Send feedback</a>. Open source on <a href="https://github.com/wfryer/sift-this">GitHub</a>. Entries marked Sample are invented. AI drafts can be wrong, so a person confirms every verdict.</p>
 </div></footer>
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<script type="module" src="app.js?v=202612220522"></script>
+<script type="module" src="app.js?v=202612221052"></script>
 </body>
 </html>

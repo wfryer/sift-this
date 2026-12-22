@@ -47,6 +47,8 @@ async def route(r):
             return await r.fulfill(body=f.read_bytes(), content_type=ct)
         return await r.fulfill(status=404, body=b'not found')
     if 'fonts.googleapis.com' in url or 'fonts.gstatic.com' in url: return await r.fulfill(body=b'', content_type='text/css')
+    if 'i.ytimg.com' in url: return await r.fulfill(body=base64.b64decode('R0lGODlhAQABAAAAACw='), content_type='image/gif')
+    if 'youtube-nocookie.com' in url: return await r.fulfill(body=b'<p>video</p>', content_type='text/html')
     return await r.abort()
 
 async def main():
@@ -92,7 +94,11 @@ async def run(pg, L, photo):
     for h in ['about', 'classroom', 'submit']:
         await nav(h); await over(h)
     check('Sign in with Google' in await text(), T('submit asks visitors to sign in'))
-    await nav('about'); await shot('about'); await nav('library'); await shot('empty')
+    await nav('about'); await shot('about')
+    check('How AI is used here' in await text() and 'Google Gemini' in await text(), T('About explains how AI is used'))
+    await pg.click('[data-do=video]'); await pg.wait_for_selector('.video iframe')
+    src = await pg.get_attribute('.video iframe', 'src'); check('youtube-nocookie.com/embed/V7h0VevE27E' in src, T('video loads only after pressing play'))
+    await nav('library'); await shot('empty')
     await nav('review'); check('not available' in await text(), T('visitors cannot open review'))
 
     # Moderator loads the sample entries.
@@ -196,6 +202,11 @@ async def run(pg, L, photo):
     await pg.click('[data-do=draft]'); await pg.wait_for_selector('#draft:not([hidden])')
     check(await pg.input_value('#f-title') == 'Test Ad Claim Check', T('AI draft fills title'))
     check(await pg.input_value('#f-adv') == 'Drafted Advertiser Inc', T('AI draft fills the advertiser'))
+    msg = await text('#draft-msg'); check('The AI filled' in msg and 'title' in msg, T(f'draft says what it filled: {msg[:80]}'))
+    check(await pg.locator('.aitag').count() >= 4, T('drafted fields are marked'))
+    await pg.fill('#f-title', 'My Own Title'); await pg.click('[data-do=draft]'); await pg.wait_for_timeout(300)
+    check(await pg.input_value('#f-title') == 'My Own Title' and 'kept what you wrote in: title' in await text('#draft-msg'), T('drafting again keeps what the person wrote'))
+    await pg.fill('#f-title', 'Test Ad Claim Check')
     check(await pg.is_visible('#c0-eff'), T('opened AI details stay open after redraw'))
     await pg.fill('#f-adv', 'BrightSave Energy')
     check('Drafted ALT text' in await pg.input_value('#f-alt0'), T('AI draft fills ALT text'))

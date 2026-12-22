@@ -50,7 +50,10 @@ exports.draftEntry = onCall({ secrets: [GEMINI_API_KEY], timeoutSeconds: 90, mem
       contents: [{ role: 'user', parts: [{ text: prompt.user }, ...images.map(data => ({ inlineData: { mimeType: 'image/jpeg', data } }))] }],
       config: { systemInstruction: prompt.system, responseMimeType: 'application/json', responseJsonSchema: lib.DRAFT_SCHEMA, temperature: 0.3 }
     });
-    return lib.sanitizeDraft(JSON.parse(res.text || '{}'), images.length);
+    const draft = lib.sanitizeDraft(JSON.parse(res.text || '{}'), images.length);
+    // A short success note (no content) so the logs show the AI is working.
+    logger.info('Draft made', { model: MODEL, images: images.length, chars: text.length, filled: Object.keys(draft).filter(k => draft[k] && draft[k].length !== 0) });
+    return draft;
   } catch (e) {
     logger.error('draftEntry failed', { model: MODEL, message: e && e.message });
     throw new HttpsError('unavailable', 'The AI draft did not work this time. You can fill in these fields yourself.');

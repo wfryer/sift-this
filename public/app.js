@@ -358,7 +358,8 @@ function newForm() {
 // and remembered from the contributor's last entry.
 function entryForm() {
   const f = S.form || (S.form = newForm());
-  const i = (k, n, h, x) => `<label class="field"><span>${n}</span>${h ? `<small>${h}</small>` : ''}${x || `<input id="f-${k}" data-f="${k}" value="${esc(f[k])}" maxlength="${{ title: 80, sub: 140, adv: 120, where: 200 }[k] || 200}">`}</label>`;
+  const ai = k => (f.ai && f.ai[k] ? ' <em class="aitag">Drafted by AI, please check</em>' : '');
+  const i = (k, n, h, x) => `<label class="field"><span>${n}${ai(k)}</span>${h ? `<small>${h}</small>` : ''}${x || `<input id="f-${k}" data-f="${k}" value="${esc(f[k])}" maxlength="${{ title: 80, sub: 140, adv: 120, where: 200 }[k] || 200}">`}</label>`;
   const ta = (k, n, h, max) => i(k, n, h, `<textarea id="f-${k}" data-f="${k}" maxlength="${max}">${esc(f[k])}</textarea>`);
   const sel = (k, n, h, a, first) => i(k, n, h, `<select id="f-${k}" data-f="${k}">${opts(a, f[k], first)}</select>`);
   const remembered = Object.keys(savedSetup()).length > 1;
@@ -377,10 +378,11 @@ function entryForm() {
   <div><h2 style="margin-bottom:12px">2. What you found</h2>${f.checks.map(check).join('')}
   <div class="row" style="margin-top:0"><button type="button" data-do="second">${f.checks.length > 1 ? 'Remove the second check' : 'Add a check from another AI'}</button></div>
   ${ta('text', 'Paste the fact check', 'Copy the whole AI answer and paste it here. The AI draft is written from it, and share links can stop working.', 60000)}${ta('refl', 'Your reflection', 'Where and when did you see this ad? How do you feel about it now that you have checked it?', 3000)}
-  <div class="row"><button type="button" class="go" data-do="draft">${f.drafted ? 'Draft again with AI' : 'Draft the write-up with AI'}</button>${f.drafted ? '' : '<button type="button" data-do="write">Write it myself</button>'}</div><p class="soft" id="draft-msg" aria-live="polite"></p>
+  <div class="note aihelp"><b>What the AI draft does:</b> Google Gemini reads your pasted fact check and screenshots, then suggests the advertiser, title, summary, ALT text, category, tags and a verdict. It fills only empty fields, never changes what you wrote, and sends nothing. You check and edit everything before you send it to a moderator.</div>
+  <div class="row"><button type="button" class="go" data-do="draft">${f.drafted ? 'Draft again with AI' : 'Draft the write-up with AI'}</button>${f.drafted ? '' : '<button type="button" data-do="write">Write it myself</button>'}</div><div id="draft-msg" aria-live="polite">${f.draftMsg || ''}</div>
   <div id="draft" ${f.drafted ? '' : 'hidden'}><h2 style="margin-top:18px">3. Check the write-up</h2><p class="note" style="margin-top:12px">Check every field. AI drafts can be wrong.</p>
   ${i('adv', 'Advertiser', 'Who is behind the ad, if you can tell')}${i('title', 'Title', '3 to 6 words')}${i('sub', 'Subtitle', 'One line on what the fact check found')}${ta('sum', 'Summary', 'One or two short paragraphs', 2000)}<p class="soft">Reading level: <b id="lvl">${grade(f.sum || '')}</b></p>
-  ${f.imgs.map((m, k) => `<label class="field"><span>ALT text for screenshot ${k + 1}</span><small>Describe what the ad shows and says.</small><textarea id="f-alt${k}" data-alt="${k}" maxlength="600">${esc(m.alt)}</textarea></label>`).join('')}
+  ${f.imgs.map((m, k) => `<label class="field"><span>ALT text for screenshot ${k + 1}${ai('alt' + k)}</span><small>Describe what the ad shows and says.</small><textarea id="f-alt${k}" data-alt="${k}" maxlength="600">${esc(m.alt)}</textarea></label>`).join('')}
   ${sel('v', 'Your proposed verdict', 'A moderator confirms it.', VK.map(k => [k, V[k][0]]), 'Choose one')}
   <details class="more" data-more="tags"${S.ui.mores.tags ? ' open' : ''}><summary>Category, tags and audience <span class="soft">(optional)</span></summary>
   <div class="pair">${sel('cat', 'Category', '', CATEGORIES)}${sel('suit', 'Topic suits', 'The youngest audience it fits', SUITS)}</div>
@@ -434,6 +436,13 @@ views.feedback = () => {
 
 views.about = () => `<div class="two"><div><h1>How <span class="hl">SIFT</span> This works</h1><p style="margin-top:12px;font-size:18px">Someone sees an ad, saves a screenshot, and checks its claims with an AI tool and their own judgment. A moderator confirms the verdict before anyone else sees it.</p><h2 style="margin:22px 0 10px">What the verdicts mean</h2><ul class="list">${VK.map(k => `<li>${pill(k)}<p style="margin:8px 0 0">${V[k][1]}</p></li>`).join('')}</ul></div>
 <div class="note"><h2 style="margin-bottom:12px">The SIFT method</h2><h3>Stop</h3><p>Notice your reaction before you believe, click or share.</p><h3>Investigate the source</h3><p>Find out who is behind it and what they gain.</p><h3>Find better coverage</h3><p>Look for trusted reporting or expert sources on the same claim.</p><h3>Trace claims to the original</h3><p>Follow quotes, numbers and images back to where they started.</p><p class="soft"><a href="https://pressbooks.pub/introtocollegeresearch/chapter/the-sift-method/">SIFT</a> was created by <a href="https://mikecaulfield.substack.com">Mike Caulfield</a>.</p></div></div>
+<div class="two sec"><div><h2 style="margin-bottom:10px">How AI is used here</h2>
+<p>Contributors fact check each ad with the AI tool of their choice, such as Claude, ChatGPT, Gemini, Copilot or Perplexity. Many use a fact-checking <b>superprompt</b>: a long, carefully written set of instructions that walks the AI through the SIFT steps, asks it to check its sources, and has it say what it could not confirm. Mike Caulfield's <a href="https://checkplease.neocities.org/">Deep Background</a> prompt and his <a href="https://gitea.com/mcaulfield/SIFT-Toolbox">SIFT Toolbox</a> are good places to start.</p>
+<p>Every fact check records which AI was used and how it was set up: the model, the effort or thinking level, the kind of account, whether web search was on, and the prompt. The same question can get different answers from different setups, and a school-managed account can answer differently from a personal one. Recording the setup lets readers and classes compare.</p>
+<p>When a contributor adds an ad, the <b>Draft the write-up with AI</b> button sends their pasted fact check and screenshots to Google Gemini, which suggests a title, summary, ALT text, category, tags and a verdict. It fills only empty fields and publishes nothing. The contributor checks and edits the draft, and a person on the moderation team confirms every verdict before an ad appears in the library.</p>
+<p>AI makes mistakes, including confident ones. Treat every AI fact check here as one input into your own thinking, and follow its links back to the sources.</p></div>
+<div><h2 style="margin-bottom:10px">Learn the method</h2><div class="video"><button class="vplay" data-do="video" data-v="V7h0VevE27E" aria-label="Play the video: Fact Checking with AI Superprompts"><img src="https://i.ytimg.com/vi/V7h0VevE27E/hqdefault.jpg" alt="" loading="lazy"><span class="play" aria-hidden="true"></span></button></div>
+<p style="margin-top:10px"><a href="https://mediaeducationlab.com/events/fact-checking-ai-superprompts">Fact Checking with AI Superprompts</a>, a Media Education Lab webinar with Wes Fryer on Mike Caulfield's SIFT Toolbox and Deep Background prompt, including demonstrations and practice. The video loads from YouTube when you press play.</p></div></div>
 <div class="two sec"><div><h2 style="margin-bottom:10px">Who made this</h2><p>SIFT This was created by Wes Fryer, a media literacy and STEM educator. It grew out of his <a href="https://medialiteracy.wesfryer.com/concw">Conspiracies and Culture Wars (#ConCW)</a> inquiry project, which helps people navigate a polarized information environment.</p><p>Explore more at <a href="https://medialiteracy.wesfryer.com">Media Literacy Resources</a> and <a href="https://ai.wesfryer.com">Learning AI with Wes Fryer</a>. The code is open source on <a href="https://github.com/wfryer/sift-this">GitHub</a>.</p></div>
 <div><div class="empty" style="margin-bottom:22px">${rosie('sniff', 140, 'Rosie the golden retriever holding a magnifying glass')}<div><h2 style="margin-bottom:10px">Meet Rosie</h2><p>Rosie is Wes Fryer's golden retriever. Retrievers are known for finding things and bringing them back, and Rosie is very good at sniffing things out. On SIFT This, she is a reminder to stop and sniff out the facts before you believe, click or share.</p></div></div>
 <h2 style="margin-bottom:10px">What "Sample" means</h2><p>${sb({ sample: 1 })}Entries, people and class results with this label are invented. They show how the site works until real fact checks fill the library, and moderators can hide them all at once.</p>
@@ -563,19 +572,32 @@ const act = {
   second: () => { const c = S.form.checks; if (c.length > 1) { const [old] = c.splice(1); if (old.id) (S.form.removedChecks = S.form.removedChecks || []).push(old.id); } else c.push({ ran: today() }); draw(); },
   write: () => { S.form.drafted = true; draw(); },
   draft: b => busy(b, async () => {
-    const f = S.form, msg = $('#draft-msg');
-    if ((f.text || '').trim().length < 60) { msg.textContent = 'Paste the full fact check first, so there is something to draft from.'; return; }
-    msg.textContent = 'Drafting. This can take up to a minute.';
+    const f = S.form, say = h => { f.draftMsg = h; const m = $('#draft-msg'); if (m) m.innerHTML = h; };
+    if ((f.text || '').trim().length < 60) { say('<p class="err">Paste the full fact check first, so the AI has something to draft from.</p>'); return; }
+    say(`<p class="soft wait">${rosie('face', 30)} Rosie is drafting. This can take up to a minute.</p>`);
     try {
-      const d = await D.draftEntry({ text: f.text, advertiser: f.adv, platform: f.plat, images: f.imgs.map(m => (m.src || '').split(',')[1] || '').filter(Boolean) });
-      for (const k of ['adv', 'title', 'sub', 'sum', 'v']) if (d[k] && !f[k]) f[k] = d[k];
-      if (d.cat && (!f.cat || f.cat === 'Other')) f.cat = d.cat;
-      if (d.suit && (!f.suit || f.suit === 'College')) f.suit = d.suit;
-      f.tags = [...new Set([...(f.tags || []), ...(d.tags || [])])];
-      let n = 0; f.imgs.forEach(m => { if (m.src && !m.alt && d.alts) m.alt = d.alts[n] || ''; if (m.src) n++; });
-      f.drafted = true; draw(); $('#draft-msg').textContent = 'Draft ready. Check and edit every field.';
+      const d = await D.draftEntry({ text: f.text, advertiser: f.adv, platform: f.plat, images: f.imgs.map(m => (m.src || m.url || '').startsWith('data:') ? m.src.split(',')[1] : '').filter(Boolean) });
+      // Fill a field when it is empty or still holds an earlier AI draft; never replace what the person wrote.
+      f.ai = f.ai || {};
+      const filled = [], kept = [], names = { adv: 'advertiser', title: 'title', sub: 'subtitle', sum: 'summary', v: 'verdict', cat: 'category', suit: 'audience' };
+      const put = (k, val, isDefault) => {
+        if (!val) return;
+        if (!f[k] || f.ai[k] || isDefault) { if (f[k] !== val || !f.ai[k]) filled.push(names[k]); f[k] = val; f.ai[k] = true; } else kept.push(names[k]);
+      };
+      for (const k of ['adv', 'title', 'sub', 'sum', 'v']) put(k, d[k]);
+      put('cat', d.cat, f.cat === 'Other'); put('suit', d.suit, f.suit === 'College');
+      const newTags = (d.tags || []).filter(t => !(f.tags || []).includes(t));
+      if (newTags.length) { f.tags = [...(f.tags || []), ...newTags]; filled.push('tags'); f.ai.tags = true; }
+      let n = 0, alts = 0;
+      f.imgs.forEach((m, k) => { if (!m.src) return; const a = d.alts && d.alts[n++]; if (a && (!m.alt || f.ai['alt' + k])) { m.alt = a; f.ai['alt' + k] = true; alts++; } else if (a) kept.push('ALT text ' + (k + 1)); });
+      if (alts) filled.push(alts === 1 ? 'ALT text' : 'ALT text for ' + alts + ' screenshots');
+      f.drafted = true; S.ui.mores.tags = S.ui.mores.tags || filled.includes('tags');
+      say(`<p class="ok">${rosie('happy', 34)} <span><b>Draft ready.</b> ${filled.length ? 'The AI filled: ' + filled.join(', ') + '.' : 'The AI had nothing new to add.'}${kept.length ? ' It kept what you wrote in: ' + kept.join(', ') + '.' : ''} Fields it filled are marked <em class="aitag">Drafted by AI</em>. Check each one.</span></p>`);
+      draw();
     } catch (e) {
-      f.drafted = true; draw(); $('#draft-msg').textContent = D.explain(e);
+      f.drafted = true;
+      say(`<p class="err">The AI draft did not work this time (${esc(D.explain(e))}). You can fill in these fields yourself, or try again in a minute.</p>`);
+      draw();
     }
     $('#draft').scrollIntoView({ block: 'start' });
   }),
@@ -592,6 +614,12 @@ const act = {
   publish: b => busy(b, async () => { const q = cache.get('queue'), e = q.entries.find(x => x.id === b.dataset.x); await D.publishEntry(e, $('#mv-' + e.id).value); await afterReview('Published to the library'); }),
   return: b => busy(b, async () => { const q = cache.get('queue'), e = q.entries.find(x => x.id === b.dataset.x), n = $('#mn-' + e.id).value.trim(); if (!n) { toast('Add a note so the contributor knows what to fix'); return; } await D.returnEntry(e, n); await afterReview('Returned with your note'); }),
   delentry: b => busy(b, async () => { if (!confirm('Delete this submission? This cannot be undone.')) return; await D.deleteEntry(b.dataset.x); await afterReview('Deleted'); }),
+  video: b => {
+    const f = document.createElement('iframe');
+    f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(b.dataset.v)}?autoplay=1&rel=0`;
+    f.title = 'Fact Checking with AI Superprompts'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
+    b.replaceWith(f);
+  },
   delpub: b => busy(b, async () => {
     if (!confirm('Delete this entry, its fact checks, comments and screenshots? This cannot be undone.')) return;
     await D.deleteEntry(b.dataset.id); forget('queue', 'checks:', 'comments:', 'entry:', 'work:', 'mine'); await refreshEntries(); go('library'); toast('Entry deleted');
@@ -707,8 +735,8 @@ document.addEventListener('submit', e => { e.preventDefault(); const fn = send[e
 document.addEventListener('input', e => {
   const x = e.target, d = x.dataset;
   if (x.id === 'q') { S.ui.q = x.value; $('#grid').innerHTML = gridHtml(); }
-  else if (d.f) { S.form[d.f] = x.value; if (d.f === 'sum') $('#lvl').textContent = grade(x.value); }
-  else if (d.alt) S.form.imgs[+d.alt].alt = x.value;
+  else if (d.f) { S.form[d.f] = x.value; if (S.form.ai) delete S.form.ai[d.f]; if (d.f === 'sum') $('#lvl').textContent = grade(x.value); }
+  else if (d.alt) { S.form.imgs[+d.alt].alt = x.value; if (S.form.ai) delete S.form.ai['alt' + d.alt]; }
   else if (d.r) { const code = $('#answerform').dataset.code; S.resp[code][d.r] = x.value; saveDraft(code); }
   else if (d.set) { const k = d.set.split('.'), last = k.pop(); let o = S; for (const p of k) o = o[p] ?? (o[p] = {}); o[last] = x.value; if (k[0] === 'resp') saveDraft(k[1]); }
 });
