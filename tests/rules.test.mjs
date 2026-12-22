@@ -146,10 +146,13 @@ test('votes: one per person, only your own', async () => {
   await assertFails(setDoc(doc(db('dev'), 'entries/pend/votes/dev'), { v: 1 }));
 });
 
-test('reports: anyone can send, only moderators read', async () => {
+test('reports: signed-in people send, only moderators read', async () => {
   const r = { entryId: 'pub', kind: 'Spam or abuse', text: 'Problem', at: serverTimestamp() };
-  await assertSucceeds(addDoc(collection(db(null), 'reports'), r));
+  await assertSucceeds(addDoc(collection(db('pat'), 'reports'), { ...r, uid: 'pat' }));
+  await assertFails(addDoc(collection(db(null), 'reports'), r));
   await assertFails(addDoc(collection(db(null), 'reports'), { ...r, uid: 'dev' }));
+  await assertFails(addDoc(collection(db('pat'), 'reports'), { ...r, uid: 'dev' }));
+  await assertFails(addDoc(collection(db('pat'), 'reports'), r));
   await assertFails(getDocs(collection(db('dev'), 'reports')));
   await assertSucceeds(getDocs(collection(db('mod'), 'reports')));
 });

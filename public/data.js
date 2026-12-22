@@ -127,7 +127,7 @@ export function vote(entryId, uid, v) {
 }
 
 export function report(entryId, kind, text, uid) {
-  return F.addDoc(col('reports'), { entryId, kind, text, at: now(), ...(uid ? { uid } : {}) });
+  return F.addDoc(col('reports'), { entryId, kind, text, at: now(), uid });
 }
 
 // Feedback about the site from a signed-in person.

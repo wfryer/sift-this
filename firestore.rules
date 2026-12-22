@@ -151,12 +151,12 @@ service cloud.firestore {
       allow read: if resource.data.status == 'approved' || isMod();
     }
 
-    // Anyone can report a problem; only moderators read reports.
+    // Signed-in people can send feedback on an entry; only moderators read it.
+    // Sign-in keeps scripts from flooding the review queue.
     match /reports/{reportId} {
-      allow create: if data().keys().hasOnly(['entryId', 'kind', 'text', 'at', 'uid'])
+      allow create: if signedIn() && data().keys().hasOnly(['entryId', 'kind', 'text', 'at', 'uid'])
         && reqStr(data().entryId, 60) && reqStr(data().kind, 60) && reqStr(data().text, 2000)
-        && data().at == request.time
-        && (!('uid' in data()) || (signedIn() && data().uid == me()));
+        && data().at == request.time && data().uid == me();
       allow read, update, delete: if isMod();
     }
 

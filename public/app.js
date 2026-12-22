@@ -195,7 +195,7 @@ views.ad = id => {
   <p class="soft">By <a href="#person-${esc(e.byUid)}">${esc(e.byName)}</a>. ${pub ? 'Published ' + when(e.publishedAt) + '. Last checked ' + day(e.lastChecked) + '.' : 'Sent ' + when(e.updatedAt) + '.'}</p>
   ${String(e.sum || '').split(/\n+/).map(x => `<p>${esc(x)}</p>`).join('')}
   ${pub ? `<div class="row"><button data-do="vote" data-id="${esc(id)}" data-v="1" aria-pressed="${vNow === 1}">Helpful ${help}</button><button data-do="vote" data-id="${esc(id)}" data-v="-1" aria-pressed="${vNow === -1}">Not helpful</button><button data-do="report" data-id="${esc(id)}">Feedback on this entry</button></div>
-  <form id="report" data-id="${esc(id)}" class="note" hidden><label class="field"><span>What kind of feedback?</span><select id="rp-kind">${opts(REPORT_KINDS)}</select></label><label class="field"><span>Tell the moderators more</span><small>No account needed. Moderators read everything sent here. If you represent the company, say how to reach you.</small><textarea id="rp-text" required maxlength="2000"></textarea></label><button class="go">Send feedback</button></form>` : ''}
+  <form id="report" data-id="${esc(id)}" class="note" hidden>${S.user ? `<label class="field"><span>What kind of feedback?</span><select id="rp-kind">${opts(REPORT_KINDS)}</select></label><label class="field"><span>Tell the moderators more</span><small>Moderators read everything sent here. If you represent the company, say how to reach you.</small><textarea id="rp-text" required maxlength="2000"></textarea></label><button class="go">Send feedback</button>` : '<p>Sign in with Google to send feedback on this entry. Moderators read everything sent here, and your email address is never shown.</p><button type="button" class="go" data-do="signin">Sign in with Google</button>'}</form>` : ''}
   ${pub ? `<p class="note reportad"><b>Seen an ad like this?</b> Report it in the app where you saw it, and to the FTC at <a href="https://reportfraud.ftc.gov">ReportFraud.ftc.gov</a> (United States) or the ASA's <a href="https://www.asa.org.uk/make-a-complaint/report-an-online-scam-ad.html">Scam Ad Alert</a> (United Kingdom). Reports help get scam ads taken down.</p>` : ''}
   ${isMod() ? `<div class="row"><button data-do="delpub" data-id="${esc(id)}">Delete this entry (moderators)</button></div>` : ''}
   ${pub && isContrib() ? `<div class="note"><h3>Teaching with this ad?</h3><p>Give it to a class with the verdict hidden, then compare what everyone finds and which AI setup they used.</p><button class="go" data-do="newact" data-id="${esc(id)}">Use in a class activity</button></div>` : ''}
@@ -731,7 +731,8 @@ const send = {
   }),
   report: f => busy(f, async () => {
     const text = $('#rp-text').value.trim(); if (!text) return;
-    await D.report(f.dataset.id, $('#rp-kind').value, text, S.user && S.user.uid);
+    if (!S.user) return;
+    await D.report(f.dataset.id, $('#rp-kind').value, text, S.user.uid);
     f.hidden = true; $('#rp-text').value = ''; toast('Feedback sent to the moderators');
   }),
   join: () => {

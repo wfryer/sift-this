@@ -322,6 +322,8 @@ async def run(pg, L, photo):
 
     # A student with no account joins and submits.
     await sign_out()
+    await nav('ad-sample-plug'); await pg.wait_for_selector('[data-do=report]'); await pg.click('[data-do=report]')
+    check(await pg.locator('#report [data-do=signin]').is_visible() and await pg.locator('#rp-text').count() == 0, T('signed-out visitors are asked to sign in before reporting'))
     await nav('classroom'); await pg.fill('#code', code.lower()); await pg.click('#join button'); await pg.wait_for_selector('#j-name')
     check('COMM 101, Section 1' in await text(), T('students see the class name'))
     await pg.fill('#j-name', 'Sam'); await pg.select_option('#j-first', 'supported')
