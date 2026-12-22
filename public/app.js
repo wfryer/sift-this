@@ -2,6 +2,7 @@
 // Each view is a function that returns HTML for one route (the part after # in the address).
 
 import * as D from './data.js';
+import { cleanJpegDataUrl } from './jpeg.js';
 import { VERDICTS as V, VK, PLATFORMS, CATEGORIES, SUITS, TAGS, NOAI, SETUP, REPORT_KINDS } from './lists.js';
 
 const $ = s => document.querySelector(s);
@@ -161,6 +162,7 @@ views.ad = id => {
   ${String(e.sum || '').split(/\n+/).map(x => `<p>${esc(x)}</p>`).join('')}
   ${pub ? `<div class="row"><button data-do="vote" data-id="${esc(id)}" data-v="1" aria-pressed="${vNow === 1}">Helpful ${help}</button><button data-do="vote" data-id="${esc(id)}" data-v="-1" aria-pressed="${vNow === -1}">Not helpful</button><button data-do="report" data-id="${esc(id)}">Report a problem</button></div>
   <form id="report" data-id="${esc(id)}" class="note" hidden><label class="field"><span>What is the problem?</span><select id="rp-kind">${opts(REPORT_KINDS)}</select></label><label class="field"><span>Tell us more</span><small>Moderators read every report. If you represent the company, say how to reach you.</small><textarea id="rp-text" required maxlength="2000"></textarea></label><button class="go">Send report</button></form>` : ''}
+  ${isMod() ? `<div class="row"><button data-do="delpub" data-id="${esc(id)}">Delete this entry (moderators)</button></div>` : ''}
   ${pub && isContrib() ? `<div class="note"><h3>Teaching with this ad?</h3><p>Give it to a class with the verdict hidden, then compare what everyone finds and which AI setup they used.</p><button class="go" data-do="newact" data-id="${esc(id)}">Use in a class activity</button></div>` : ''}
   <div class="sec"><h2>About the ad</h2><dl><dt>Advertiser</dt><dd>${esc(e.adv)}</dd><dt>Where it appeared</dt><dd>${esc(e.plat)}</dd><dt>Date seen</dt><dd>${ymd(e.seen)}</dd><dt>Where it leads</dt><dd>${esc(e.where || 'Not recorded')}</dd><dt>Reading level</dt><dd>${grade(e.sum)}</dd><dt>Topic suits</dt><dd>${esc(e.suit)} and up</dd>
   ${c0 ? `<dt>First fact check</dt><dd>${esc(line(c0))}. Run ${ymd(c0.ran)}.${isHttps(c0.url) ? ` <a href="${esc(c0.url)}" rel="noopener nofollow" target="_blank">Open it</a>` : ''}${new Set(cks.filter(c => c.status === 'published').map(c => c.plat)).size > 1 ? '<br><b>Cross-checked on more than one platform</b>' : ''}</dd>` : ''}</dl>
@@ -374,7 +376,7 @@ views.review = () => {
 };
 
 views.about = () => `<div class="two"><div><h1>How SIFT This works</h1><p style="margin-top:12px;font-size:18px">Someone sees an ad, saves a screenshot, and checks its claims with an AI tool and their own judgment. A moderator confirms the verdict before anyone else sees it.</p><h2 style="margin:22px 0 10px">What the verdicts mean</h2><ul class="list">${VK.map(k => `<li>${pill(k)}<p style="margin:8px 0 0">${V[k][1]}</p></li>`).join('')}</ul></div>
-<div class="note"><h2 style="margin-bottom:12px">The SIFT method</h2><h3>Stop</h3><p>Notice your reaction before you believe, click or share.</p><h3>Investigate the source</h3><p>Find out who is behind it and what they gain.</p><h3>Find better coverage</h3><p>Look for trusted reporting or expert sources on the same claim.</p><h3>Trace claims to the original</h3><p>Follow quotes, numbers and images back to where they started.</p><p class="soft">SIFT was created by Mike Caulfield.</p></div></div>
+<div class="note"><h2 style="margin-bottom:12px">The SIFT method</h2><h3>Stop</h3><p>Notice your reaction before you believe, click or share.</p><h3>Investigate the source</h3><p>Find out who is behind it and what they gain.</p><h3>Find better coverage</h3><p>Look for trusted reporting or expert sources on the same claim.</p><h3>Trace claims to the original</h3><p>Follow quotes, numbers and images back to where they started.</p><p class="soft"><a href="https://pressbooks.pub/introtocollegeresearch/chapter/the-sift-method/">SIFT</a> was created by <a href="https://mikecaulfield.substack.com">Mike Caulfield</a>.</p></div></div>
 <div class="two sec"><div><h2 style="margin-bottom:10px">Who made this</h2><p>SIFT This was created by Wes Fryer, a media literacy and STEM educator. It grew out of his <a href="https://medialiteracy.wesfryer.com/concw">Conspiracies and Culture Wars (#ConCW)</a> inquiry project, which helps people navigate a polarized information environment.</p><p>Explore more at <a href="https://medialiteracy.wesfryer.com">Media Literacy Resources</a> and <a href="https://ai.wesfryer.com">Learning AI with Wes Fryer</a>. The code is open source on <a href="https://github.com/wfryer/sift-this">GitHub</a>.</p></div>
 <div><h2 style="margin-bottom:10px">What "Sample" means</h2><p>${sb({ sample: 1 })}Entries, people and class results with this label are invented. They show how the site works until real fact checks fill the library, and moderators can hide them all at once.</p>
 <h2 style="margin:22px 0 10px">Privacy</h2><p>Anyone can read the library without an account. Contributors sign in with Google; their email address stays private and only their chosen name, bio and contributions are public. Students join class activities with a code and no account, and only their instructor sees their names. Uploaded screenshots are shrunk and stripped of location data, and contributors can cover names and faces before sending.</p></div></div>`;
@@ -420,7 +422,7 @@ async function shrink(file) {
     let k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), out;
     for (let n = 0; n < 8; n++) {
       for (const q of [0.86, 0.72, 0.58]) {
-        out = paint(im, Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)).toDataURL('image/jpeg', q);
+        out = cleanJpegDataUrl(paint(im, Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)).toDataURL('image/jpeg', q));
         if (kb(out) <= 300) return { src: out, was: Math.round(file.size / 1024), kb: kb(out), alt: '' };
       }
       k *= 0.8;
@@ -429,7 +431,7 @@ async function shrink(file) {
   } finally { URL.revokeObjectURL(u); }
 }
 // Save a covered screenshot at the same size target as shrink().
-function fit(c) { let out; for (const q of [0.86, 0.72, 0.58, 0.45]) { out = c.toDataURL('image/jpeg', q); if (kb(out) <= 300) break; } return out; }
+function fit(c) { let out; for (const q of [0.86, 0.72, 0.58, 0.45]) { out = cleanJpegDataUrl(c.toDataURL('image/jpeg', q)); if (kb(out) <= 300) break; } return out; }
 async function cover() {
   const c = $('#cv'); if (!c) return;
   const m = S.form.imgs[S.ui.cover], im = await load(m.src);
@@ -529,7 +531,11 @@ const act = {
   }),
   publish: b => busy(b, async () => { const q = cache.get('queue'), e = q.entries.find(x => x.id === b.dataset.x); await D.publishEntry(e, $('#mv-' + e.id).value); await afterReview('Published to the library'); }),
   return: b => busy(b, async () => { const q = cache.get('queue'), e = q.entries.find(x => x.id === b.dataset.x), n = $('#mn-' + e.id).value.trim(); if (!n) { toast('Add a note so the contributor knows what to fix'); return; } await D.returnEntry(e, n); await afterReview('Returned with your note'); }),
-  delentry: b => busy(b, async () => { if (!confirm('Delete this submission? This cannot be undone.')) return; await D.remove('entries/' + b.dataset.x); await afterReview('Deleted'); }),
+  delentry: b => busy(b, async () => { if (!confirm('Delete this submission? This cannot be undone.')) return; await D.deleteEntry(b.dataset.x); await afterReview('Deleted'); }),
+  delpub: b => busy(b, async () => {
+    if (!confirm('Delete this entry, its fact checks, comments and screenshots? This cannot be undone.')) return;
+    await D.deleteEntry(b.dataset.id); forget('queue', 'checks:', 'comments:', 'entry:', 'work:', 'mine'); await refreshEntries(); go('library'); toast('Entry deleted');
+  }),
   ok: b => busy(b, async () => { await D.approve(b.dataset.x); await afterReview('Approved'); }),
   rm: b => busy(b, async () => { await D.remove(b.dataset.x); await afterReview('Removed'); }),
   recheck: b => busy(b, async () => { const [rid, eid] = b.dataset.x.split('|'); await D.markChecked(eid); await D.remove('reports/' + rid); await afterReview('Marked as rechecked today'); }),

@@ -91,3 +91,20 @@ test('jpegHasApp1 finds EXIF and passes clean JPEGs', () => {
   assert.ok(lib.isJpeg(app0));
   assert.ok(!lib.isJpeg(Buffer.from('PNG')));
 });
+
+test('stripApp1 removes EXIF and XMP blocks and keeps the image', async () => {
+  const seg = (m, body) => Buffer.concat([Buffer.from([0xFF, m, 0, body.length + 2]), Buffer.from(body)]);
+  const jpg = Buffer.concat([Buffer.from([0xFF, 0xD8]), seg(0xE0, 'JFIF0'), seg(0xE1, 'Exif00stuff'), seg(0xE1, 'xmp'),
+    seg(0xDB, 'qt'), Buffer.from([0xFF, 0xDA, 0, 4, 1, 2, 9, 9, 9, 0xFF, 0xD9])]);
+  assert.equal(lib.jpegHasApp1(jpg), true);
+  const out = lib.stripApp1(jpg);
+  assert.equal(lib.jpegHasApp1(out), false);
+  assert.equal(lib.isJpeg(out), true);
+  assert.equal(out.length, jpg.length - 15 - 7);
+  assert.deepEqual([...out.subarray(-5)], [9, 9, 9, 0xFF, 0xD9]);
+  const clean = lib.stripApp1(out);
+  assert.equal(clean.length, out.length);
+  assert.equal(lib.stripApp1(Buffer.from('not a jpeg')).toString(), 'not a jpeg');
+  const web = await import('../../public/jpeg.js');
+  assert.deepEqual([...web.stripApp1(new Uint8Array(jpg))], [...out]);
+});

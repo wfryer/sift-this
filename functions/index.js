@@ -5,7 +5,7 @@
 // submitResponse    a student sends a fact check to a class activity
 // getClassResults   a student sees the class results, if the instructor allows it
 // tallyVotes        keeps each entry's helpful count current
-// checkUpload       deletes uploads that are not small, clean JPEGs
+// checkUpload       removes EXIF and XMP data from uploads, and deletes files that are not small JPEGs
 
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
@@ -114,10 +114,22 @@ exports.checkUpload = onObjectFinalized({ memory: '256MiB' }, async (event) => {
   let reason = '';
   if (o.contentType !== 'image/jpeg') reason = 'not a JPEG';
   else if (Number(o.size) > 700 * 1024) reason = 'too large';
-  else {
-    const [head] = await file.download({ start: 0, end: 131071 });
-    if (!lib.isJpeg(head)) reason = 'not a JPEG';
-    else if (lib.jpegHasApp1(head)) reason = 'has EXIF or XMP data';
+  if (!reason) {
+    const [buf] = await file.download();
+    if (!lib.isJpeg(buf)) reason = 'not a JPEG';
+    else if (lib.jpegHasApp1(buf)) {
+      // Remove the EXIF or XMP block and save the file again under the same name,
+      // keeping its download token so the link stored with the entry still works.
+      // Saving starts this function once more, and that run finds nothing to do.
+      const clean = lib.stripApp1(buf);
+      if (!lib.isJpeg(clean) || lib.jpegHasApp1(clean)) reason = 'could not remove EXIF or XMP data';
+      else {
+        const metadata = { contentType: 'image/jpeg', metadata: o.metadata || {} };
+        if (o.cacheControl) metadata.cacheControl = o.cacheControl;
+        await file.save(clean, { resumable: false, metadata });
+        logger.info('Removed EXIF or XMP data', { name: o.name, before: buf.length, after: clean.length });
+      }
+    }
   }
   if (reason) {
     logger.warn('Deleted upload', { name: o.name, reason });

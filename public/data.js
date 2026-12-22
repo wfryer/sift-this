@@ -4,23 +4,28 @@
 const V = '13.5.1';
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 
-let fb, auth, db, storage, fns, A, F, S, FN;
+let fb, auth, db, A, F;
 
 // Load the project settings and the Firebase SDK. Returns false if
 // public/config.js is missing (see SETUP.md).
+// The site uses Firestore Lite: plain web requests, about a third the size of the
+// full library, with no live connection to set up. The site never needs live updates.
+// Storage and Cloud Functions load only when someone uploads or calls a function.
 export async function init() {
   let config;
   try { config = (await import('./config.js')).firebaseConfig; } catch { return false; }
   if (!config || !config.apiKey || config.apiKey.startsWith('YOUR_')) return false;
-  const [app, a, f, s, fn] = await Promise.all(['app', 'auth', 'firestore', 'storage', 'functions'].map(m => import(`${CDN}firebase-${m}.js`)));
-  A = a; F = f; S = s; FN = fn;
+  const [app, a, f] = await Promise.all(['app', 'auth', 'firestore-lite'].map(m => import(`${CDN}firebase-${m}.js`)));
+  A = a; F = f;
   fb = app.initializeApp(config);
   auth = A.getAuth(fb);
   db = F.getFirestore(fb);
-  storage = S.getStorage(fb);
-  fns = FN.getFunctions(fb, 'us-central1');
   return true;
 }
+
+let storageP, fnsP;
+const storage = () => (storageP = storageP || import(`${CDN}firebase-storage.js`).then(S => ({ S, st: S.getStorage(fb) })));
+const functions = () => (fnsP = fnsP || import(`${CDN}firebase-functions.js`).then(FN => ({ FN, fns: FN.getFunctions(fb, 'us-central1') })));
 
 // ---------- helpers ----------
 
@@ -35,7 +40,7 @@ const all = async q => (await F.getDocs(q)).docs.map(plain);
 const col = p => F.collection(db, p);
 const ref = p => F.doc(db, p);
 const now = () => F.serverTimestamp();
-const call = async (name, data) => (await FN.httpsCallable(fns, name)(data)).data;
+const call = async (name, data) => { const { FN, fns } = await functions(); return (await FN.httpsCallable(fns, name)(data)).data; };
 
 // Turn Firebase errors into plain sentences for the page.
 export function explain(e) {
@@ -139,11 +144,26 @@ export function newEntryId() { return F.doc(col('entries')).id; }
 export async function uploadImage(uid, entryId, dataUrl) {
   const blob = await (await fetch(dataUrl)).blob();
   const name = 'img-' + Math.random().toString(36).slice(2, 12) + '.jpg';
-  const r = S.ref(storage, `uploads/${uid}/${entryId}/${name}`);
+  const { S, st } = await storage();
+  const r = S.ref(st, `uploads/${uid}/${entryId}/${name}`);
   await S.uploadBytes(r, blob, { contentType: 'image/jpeg' });
   return { url: await S.getDownloadURL(r), path: r.fullPath };
 }
-export function deleteImage(path) { return S.deleteObject(S.ref(storage, path)).catch(() => {}); }
+export async function deleteImage(path) {
+  try { const { S, st } = await storage(); await S.deleteObject(S.ref(st, path)); } catch { /* already gone */ }
+}
+
+// Moderators: delete an entry with its fact checks, comments, votes and screenshots,
+// so nothing is left behind to show up on profile pages.
+export async function deleteEntry(id) {
+  const e = await F.getDoc(ref(`entries/${id}`));
+  const subs = await Promise.all(['checks', 'comments', 'votes'].map(n => F.getDocs(col(`entries/${id}/${n}`))));
+  const b = F.writeBatch(db);
+  subs.forEach(q => q.docs.forEach(d => b.delete(d.ref)));
+  b.delete(ref(`entries/${id}`));
+  await b.commit();
+  for (const i of (e.exists() && e.data().images) || []) if (i.path) await deleteImage(i.path);
+}
 
 // Create an entry with its checks in one batch, or update a returned one.
 export async function saveEntry(id, entry, checks, editing) {
@@ -224,7 +244,7 @@ export async function seedSamples(uid, samples) {
 export async function myActivities(uid) {
   const list = await all(F.query(col('activities'), F.where('byUid', '==', uid)));
   await Promise.all(list.map(async a => {
-    a.count = (await F.getCountFromServer(col(`activities/${a.id}/responses`))).data().count;
+    a.count = (await F.getCount(col(`activities/${a.id}/responses`))).data().count;
   }));
   return list.sort((x, y) => y.createdAt - x.createdAt);
 }

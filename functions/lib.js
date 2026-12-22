@@ -158,8 +158,25 @@ function jpegHasApp1(buf) {
   return false;
 }
 
+// Same as stripApp1 in public/jpeg.js: drop APP1 (EXIF and XMP) blocks without re-encoding.
+function stripApp1(buf) {
+  if (!buf || buf.length < 4 || buf[0] !== 0xFF || buf[1] !== 0xD8) return buf;
+  const keep = [buf.subarray(0, 2)];
+  let i = 2;
+  for (;;) {
+    if (i + 4 > buf.length || buf[i] !== 0xFF) return buf;
+    const m = buf[i + 1];
+    if (m === 0xDA || m === 0xD9) { keep.push(buf.subarray(i)); break; }
+    const len = buf.readUInt16BE(i + 2);
+    if (len < 2 || i + 2 + len > buf.length) return buf;
+    if (m !== 0xE1) keep.push(buf.subarray(i, i + 2 + len));
+    i += 2 + len;
+  }
+  return Buffer.concat(keep);
+}
+
 function isJpeg(buf) {
   return !!buf && buf.length > 3 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF;
 }
 
-module.exports = { clean, isHttps, isDate, normalizeCode, DRAFT_SCHEMA, buildPrompt, sanitizeDraft, cleanImages, cleanSetup, cleanResponse, classResults, jpegHasApp1, isJpeg };
+module.exports = { clean, isHttps, isDate, normalizeCode, DRAFT_SCHEMA, buildPrompt, sanitizeDraft, cleanImages, cleanSetup, cleanResponse, classResults, jpegHasApp1, stripApp1, isJpeg };

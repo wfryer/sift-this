@@ -9,6 +9,16 @@
 <meta property="og:description" content="A public library of fact-checked online ads, built with the SIFT media literacy method.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<!-- Start every code file downloading at once instead of one after another. -->
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="data.js">
+<link rel="modulepreload" href="lists.js">
+<link rel="modulepreload" href="jpeg.js">
+<link rel="modulepreload" href="config.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232b3fe0'/%3E%3Ccircle cx='14' cy='14' r='7' fill='none' stroke='white' stroke-width='3'/%3E%3Cpath d='M19 19l7 7' stroke='%23ffe14a' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
@@ -70,7 +80,7 @@ dl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:8px 14px
 .code{font-size:26px;font-weight:800;letter-spacing:.04em}
 .thumb{display:grid;gap:8px;margin-bottom:16px}.thumb canvas,.thumb img{width:100%;max-width:360px;border-radius:12px;border:1px solid var(--line)}.thumb canvas{touch-action:none;cursor:crosshair}
 .pres{min-height:100vh;display:grid;gap:3vw;align-items:center;padding-block:20px}.pres h1{font-size:clamp(30px,4.6vw,68px)}.pres p{font-size:clamp(18px,1.9vw,28px);max-width:none}.pres img{max-height:88vh;width:auto;margin:auto;border-radius:18px}.pres .res{font-size:clamp(17px,1.7vw,24px);margin-bottom:22px}.pres .res div{font-size:clamp(15px,1.4vw,20px)}.pres .res i{height:clamp(20px,2.4vw,34px)}.pres .grp p{font-size:clamp(17px,1.6vw,24px)}.pres .mix{height:clamp(30px,3.6vw,52px)}.pres .mix i{font-size:clamp(15px,1.5vw,22px)}.pres .code{font-size:clamp(40px,7vw,100px)}.pres .v{font-size:clamp(24px,3vw,44px);padding:8px 24px}
-#foot{background:var(--brand);color:#fff;padding-block:28px}#foot a{color:#fff}#foot p{margin:0 0 6px}
+#foot{background:var(--brand);color:#fff;padding-block:28px}#foot a{color:#fff}#foot p{margin:0 0 6px;max-width:none}
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#14162a;color:#fff;border:1.5px solid #fff;padding:10px 18px;border-radius:12px;z-index:20;width:max-content;max-width:90vw;font-weight:500}
 @media(min-width:620px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:2fr 1fr 1fr 1fr}.bar input{grid-column:auto}.pair{grid-template-columns:1fr 1fr}}
 @media(min-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 28px}.card{display:block}.card img{width:100%;aspect-ratio:1}.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:start}.stick{position:sticky;top:20px}.cols{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.pres{grid-template-columns:minmax(0,4fr) minmax(0,6fr)}}
