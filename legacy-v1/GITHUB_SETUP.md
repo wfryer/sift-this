@@ -174,4 +174,4 @@ Add these to the top of your README.md:
 
 ---
 
-**Questions?** Open an issue on GitHub or email: wesfryer@gmail.com
+**Questions?** Open an issue on GitHub.

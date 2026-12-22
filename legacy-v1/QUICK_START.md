@@ -9,10 +9,10 @@ If you want to get the basic app running NOW (without AI analysis):
 ### 1. Update Configuration (5 minutes)
 
 - [ ] **Edit `firestore.rules`**
-  - Replace `wesfryer@gmail.com` with YOUR email (3 places: lines 6, 15, 24)
+  - Replace `YOUR_ADMIN_EMAIL@gmail.com` with YOUR email (3 places: lines 6, 15, 24)
 
 - [ ] **Edit `admin.html`**
-  - Line ~171: Change `const ADMIN_EMAIL = "wesfryer@gmail.com";` to YOUR email
+  - Line ~171: Change `const ADMIN_EMAIL = "YOUR_ADMIN_EMAIL@gmail.com";` to YOUR email
   - Lines ~167-174: Replace Firebase config with YOUR project's config
 
 - [ ] **Edit `index.html`**

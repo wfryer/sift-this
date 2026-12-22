@@ -73,7 +73,7 @@
 1. **Update Admin Email** (CRITICAL!)
    - Edit `firestore.rules` - line 6 and 15 and 24
    - Edit `admin.html` - line ~171
-   - Replace `wesfryer@gmail.com` with your email
+   - Replace `YOUR_ADMIN_EMAIL@gmail.com` with your email
 
 2. **Get Gemini API Key**
    - Go to: https://aistudio.google.com/app/apikey

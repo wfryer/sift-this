@@ -112,7 +112,7 @@ firebase functions:secrets:set GEMINI_API_KEY
 
 ## 📧 Contact
 
-Creator: Wes Fryer (wesfryer@gmail.com)
+Creator: Wes Fryer
 - Website: https://www.wesfryer.com
 - GitHub: https://github.com/wfryer
 

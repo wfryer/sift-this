@@ -192,7 +192,7 @@
                             this.loadAllData();
                         } else if (user) {
                             console.log("❌ Unauthorized email:", user.email);
-                            alert("Unauthorized access. Only wesfryer@gmail.com can access this admin panel.");
+                            alert("Unauthorized access. Only YOUR_ADMIN_EMAIL@gmail.com can access this admin panel.");
                             signOut(auth);
                         } else {
                             this.user = null;
@@ -252,7 +252,7 @@
                         console.error("Error message:", error.message);
                         
                         if (error.code === 'permission-denied') {
-                            alert("⚠️ PERMISSIONS ERROR\n\nCannot read pending items. Please verify:\n1. You published the updated Firestore rules\n2. Rules contain the admin email check\n3. You're signed in as wesfryer@gmail.com");
+                            alert("⚠️ PERMISSIONS ERROR\n\nCannot read pending items. Please verify:\n1. You published the updated Firestore rules\n2. Rules contain the admin email check\n3. You're signed in as YOUR_ADMIN_EMAIL@gmail.com");
                         }
                     }
                 },
