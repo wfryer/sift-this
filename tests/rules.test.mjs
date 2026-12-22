@@ -11,6 +11,7 @@ import {
   serverTimestamp, writeBatch, deleteField
 } from 'firebase/firestore';
 import { ref, uploadBytes } from 'firebase/storage';
+import * as samples from '../public/samples.js';
 
 const root = new URL('..', import.meta.url);
 let env;
@@ -179,4 +180,27 @@ test('uploads: small JPEGs from contributors only', async () => {
   await assertFails(uploadBytes(ref(st('cara'), 'uploads/cara/e1/img-abc124.png'), jpg, { contentType: 'image/png' }));
   await assertFails(uploadBytes(ref(st('cara'), 'uploads/cara/e1/img-abc125.jpg'), new Uint8Array(720 * 1024), meta));
   await assertFails(uploadBytes(ref(st(null), 'uploads/cara/e1/img-abc126.jpg'), jpg, meta));
+});
+
+// Mirrors seedSamples() in public/data.js, which a moderator runs from the Review page.
+async function seed(f, uid) {
+  const b = writeBatch(f);
+  for (const p of samples.profiles) b.set(doc(f, `profiles/${p.id}`), { name: p.name, bio: p.bio, link: p.link, joined: new Date(p.joined), sample: true });
+  for (const e of samples.entries) {
+    const { id, checks, comments, publishedAt, lastChecked, ...rest } = e;
+    const at = new Date(publishedAt);
+    b.set(doc(f, `entries/${id}`), { ...rest, status: 'published', sample: true, helpful: e.helpful || 0, createdAt: at, updatedAt: at, publishedAt: at, lastChecked: new Date(lastChecked) });
+    checks.forEach((c, i) => b.set(doc(f, `entries/${id}/checks/c${i + 1}`), { ...c, status: 'published', createdAt: at }));
+    (comments || []).forEach((c, i) => b.set(doc(f, `entries/${id}/comments/k${i + 1}`), { ...c, uid: 'sample', status: 'approved', at: new Date(c.at) }));
+  }
+  await b.commit();
+  const a = samples.activity, b2 = writeBatch(f);
+  b2.set(doc(f, `activities/${a.code}-S`), { title: a.title, ask: a.ask, entryId: a.entryId, byUid: uid, open: true, share: true, sample: true, createdAt: serverTimestamp() });
+  a.responses.forEach((r, i) => b2.set(doc(f, `activities/${a.code}-S/responses/s${i + 1}`), { ...r, createdAt: new Date() }));
+  await b2.commit();
+}
+
+test('moderators can load the sample entries; contributors cannot', async () => {
+  await assertFails(seed(db('cara'), 'cara'));
+  await assertSucceeds(seed(db('mod'), 'mod'));
 });

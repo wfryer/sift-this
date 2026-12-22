@@ -108,10 +108,11 @@ service cloud.firestore {
       match /comments/{commentId} {
         allow read: if resource.data.status == 'approved'
           || (signedIn() && resource.data.uid == me()) || isMod();
-        allow create: if signedIn() && entryDoc(entryId).data.status == 'published'
+        // Moderators may add approved comments directly, as when loading sample entries.
+        allow create: if isMod() || (signedIn() && entryDoc(entryId).data.status == 'published'
           && data().keys().hasOnly(['uid', 'name', 'text', 'status', 'at'])
           && data().uid == me() && reqStr(data().name, 40) && reqStr(data().text, 2000)
-          && data().status == 'pending' && data().at == request.time;
+          && data().status == 'pending' && data().at == request.time);
         allow update, delete: if isMod();
       }
 
