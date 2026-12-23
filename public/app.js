@@ -103,7 +103,10 @@ function updated() {
 // The public address of the site, used in links people copy or bookmark,
 // so a test copy on your laptop still gives out the real address.
 // If you run your own copy of SIFT This, change this to your address.
-const SITE = 'https://siftthis.wesfryer.com/', SITE_HOST = new URL(SITE).host;
+const SITE = 'https://siftthis.wesfryer.com/';
+const POST = 'https://wfryer.substack.com/p/introducing-sift-this-20-beta';
+const GUIDE_IMG = 'sift-this-how-it-works.jpg';
+const GUIDE_ALT = 'Cartoon infographic titled Introducing SIFT THIS 2.0 Beta. Rosie, a golden retriever holding a magnifying glass, guides five steps along a winding path. 1, See an ad: a person sees an ad on a phone while others nearby look at different screens, with the caption Maybe only YOU saw it. 2, Save it: a phone takes a screenshot. 3, SIFT it: Rosie examines the ad beside a laptop showing an AI chat, with signposts reading Stop, Investigate, Find and Trace. 4, A person checks: a moderator stamps one of four verdicts, Supported, Misleading, False or Unproven. 5, Share and compare: adult learners compare ads on a classroom screen. Rosie says Educators: join the beta! The web address siftthis.wesfryer.com is in the corner.', SITE_HOST = new URL(SITE).host;
 const SAVED = 'sift-setup';
 const savedSetup = () => { try { return JSON.parse(localStorage.getItem(SAVED) || '{}'); } catch { return {}; } };
 function saveSetup(c) {
@@ -144,9 +147,9 @@ const views = {};
 function heroHtml() {
   const list = visible().slice().sort((a, b) => (!!a.sample - !!b.sample) || b.publishedAt - a.publishedAt);
   const e = list[0];
-  if (!e) return `<div><h1><span class="sift">SIFT</span> This keeps fact-checked ads on the record</h1><p>Targeted ads appear once, then vanish. SIFT This keeps a screenshot, checks the claims, and shows the evidence.</p><a class="btn" style="background:#fff;color:#14162a;border-color:#fff" href="#submit">Add an ad you have seen</a></div>`;
+  if (!e) return `<div><h1><span class="sift">SIFT</span> This keeps fact-checked ads on the record</h1><p>Targeted ads appear once, then vanish. SIFT This keeps a screenshot, checks the claims, and shows the evidence.</p><p class="new">New here? <a href="#about">See how it works</a> or <a href="${POST}">read the story behind it</a>.</p><a class="btn" style="background:#fff;color:#14162a;border-color:#fff" href="#submit">Add an ad you have seen</a></div>`;
   const i = imgOf(e), j = S.ui.judged, v = verdictOf(e);
-  return `<div><h1><span class="sift">SIFT</span> this ad. What would you call it?</h1><p>Targeted ads appear once, then vanish. SIFT This keeps a screenshot, checks the claims, and shows the evidence.</p>
+  return `<div><h1><span class="sift">SIFT</span> this ad. What would you call it?</h1><p>Targeted ads appear once, then vanish. SIFT This keeps a screenshot, checks the claims, and shows the evidence.</p><p class="new">New here? <a href="#about">See how it works</a> or <a href="${POST}">read the story behind it</a>.</p>
   ${j ? `<div class="answer" aria-live="polite">${pill(v)}<p><b>${j === v ? 'You and the moderators agree.' : `You said ${V[j][0].toLowerCase()}.`}</b> ${esc(e.sub)}</p><a class="btn" href="#ad-${esc(e.id)}">Read the fact check</a></div>`
       : `<div class="pick">${VK.map(k => `<button data-do="judge" data-v="${k}">${V[k][0]}</button>`).join('')}</div>`}</div>
   <div><div class="shotwrap"><div class="shot"><img src="${esc(i.url)}" alt="${esc(i.alt)}"></div><div class="peek">${rosie('sniff', 120)}</div></div><p class="cap">${e.sample ? 'Invented sample ad' : esc(e.adv) + ', seen on ' + esc(e.plat)}</p></div>`;
@@ -490,7 +493,11 @@ views.feedback = () => {
   <button class="go">Send feedback</button><p class="err" id="fb-err" aria-live="polite"></p></form>`;
 };
 
-views.about = () => `<div class="two"><div><h1>How <span class="wm"><span class="sift">SIFT</span> This</span> works</h1><p style="margin-top:12px;font-size:18px">Someone sees an ad, saves a screenshot, and checks its claims with an AI tool and their own judgment. A moderator confirms the verdict before anyone else sees it.</p><h2 style="margin:22px 0 10px">What the verdicts mean</h2><ul class="list">${VK.map(k => `<li>${pill(k)}<p style="margin:8px 0 0">${V[k][1]}</p></li>`).join('')}</ul></div>
+views.about = () => `<div class="two glance"><div><h1>How <span class="wm"><span class="sift">SIFT</span> This</span> works</h1><p style="margin-top:12px;font-size:18px">Someone sees an ad, saves a screenshot, and checks its claims with an AI tool and their own judgment. A moderator confirms the verdict before anyone else sees it.</p>
+<p>Targeted ads may reach only you, and once one scrolls past, it is often gone for good. SIFT This gives those screenshots a shared, searchable home, so learners can check the claims together and compare how different AI tools answered.</p>
+<div class="note story"><h2>The story behind it</h2><p>Read <b>Introducing SIFT THIS 2.0 Beta</b> to learn why ads matter, how the fact checks work, how to use the site with a class, and how to join as a beta tester.</p><a class="btn" href="${POST}">Read the post on Substack</a></div></div>
+<figure class="infographic"><a href="${GUIDE_IMG}" aria-label="Open the infographic full size"><img src="${GUIDE_IMG}" width="1024" height="1024" alt="${esc(GUIDE_ALT)}" decoding="async"></a><figcaption>SIFT This in five steps, with Rosie as your guide. Tap the picture to open it full size.</figcaption></figure></div>
+<div class="two sec"><div><h2 style="margin-bottom:10px">What the verdicts mean</h2><ul class="list">${VK.map(k => `<li>${pill(k)}<p style="margin:8px 0 0">${V[k][1]}</p></li>`).join('')}</ul></div>
 <div class="note"><h2 style="margin-bottom:12px">The SIFT method</h2><h3>Stop</h3><p>Notice your reaction before you believe, click or share.</p><h3>Investigate the source</h3><p>Find out who is behind it and what they gain.</p><h3>Find better coverage</h3><p>Look for trusted reporting or expert sources on the same claim.</p><h3>Trace claims to the original</h3><p>Follow quotes, numbers and images back to where they started.</p><p class="soft"><a href="https://pressbooks.pub/introtocollegeresearch/chapter/the-sift-method/">SIFT</a> was created by <a href="https://mikecaulfield.substack.com">Mike Caulfield</a>.</p></div></div>
 <div class="two sec"><div><h2 style="margin-bottom:10px">How AI is used here</h2>
 <p>Contributors fact check each ad with the AI tool of their choice, such as Claude, ChatGPT, Gemini, Copilot or Perplexity. Many use a fact-checking <b>superprompt</b>: a long, carefully written set of instructions that walks the AI through the SIFT steps, asks it to check its sources, and has it say what it could not confirm. Mike Caulfield's <a href="https://checkplease.neocities.org/">Deep Background</a> prompt and his <a href="https://gitea.com/mcaulfield/SIFT-Toolbox">SIFT Toolbox</a> are good places to start.</p>
